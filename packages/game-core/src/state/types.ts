@@ -97,17 +97,17 @@ export type YardCommand =
   | { readonly kind: 'set-controller'; readonly seatId: PlayerId; readonly controller: SeatController };
 
 /**
- * The append-only record. `seq` is assigned by the reducer (its value on an
- * input event is ignored), so replaying a stored log reproduces it exactly.
- * `command-timed-out` carries the auto-move the engine computed, per the
- * `CommandTimedOut` contract in AGENT_RULES.md §6; `move: null` is a forced
- * hold when no legal move exists.
+ * The append-only record. `seq` and `turn` are assigned by the reducer
+ * (their values on an input event are ignored), so replaying a stored log
+ * reproduces it exactly. `command-timed-out` carries the auto-move the
+ * engine computed, per the `CommandTimedOut` contract in AGENT_RULES.md §6;
+ * `move: null` is a forced hold when no legal move exists.
  */
 export type YardEvent =
-  | { readonly seq: number; readonly kind: 'move-submitted'; readonly seatId: PlayerId; readonly mode: MobilityOption; readonly to: NodeId }
-  | { readonly seq: number; readonly kind: 'hold-submitted'; readonly seatId: PlayerId }
-  | { readonly seq: number; readonly kind: 'command-timed-out'; readonly seatId: PlayerId; readonly move: MoveOption | null }
-  | { readonly seq: number; readonly kind: 'controller-changed'; readonly seatId: PlayerId; readonly controller: SeatController };
+  | { readonly seq: number; readonly turn: number; readonly kind: 'move-submitted'; readonly seatId: PlayerId; readonly mode: MobilityOption; readonly to: NodeId }
+  | { readonly seq: number; readonly turn: number; readonly kind: 'hold-submitted'; readonly seatId: PlayerId }
+  | { readonly seq: number; readonly turn: number; readonly kind: 'command-timed-out'; readonly seatId: PlayerId; readonly move: MoveOption | null }
+  | { readonly seq: number; readonly turn: number; readonly kind: 'controller-changed'; readonly seatId: PlayerId; readonly controller: SeatController };
 
 /** Why a command was rejected. Ordinary conditions are values, not throws. */
 export type CommandError =

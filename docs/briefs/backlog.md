@@ -93,9 +93,10 @@ the engine's next big step and the honest replacement for the prototype loop
 **Seam.** `packages/game-core/src`.
 **Size.** L · **Status.** in progress — started 2026-11-19. Iterative plan:
 [`docs/turn-machine-plan.md`](../turn-machine-plan.md). Merged: batch-01
-(engine spine, [`brief`](batch-01-turn-machine.md)) and batch-02 (bots + soak,
-[`brief`](batch-02-turn-machine-bots.md)). Next: batch-03, the prototype
-adapter — the first playable engine-driven demo. Decision
+(engine spine, [`brief`](batch-01-turn-machine.md)), batch-02 (bots + soak,
+[`brief`](batch-02-turn-machine-bots.md)) and batch-03 (prototype adapter —
+the real-engine dev toggle, [`brief`](batch-03-turn-machine-prototype.md);
+director playtest pending). Next: batch-04, the replay oracle. Decision
 [0033](../decisions/0033-concurrent-engine-prototype-first.md): concurrent
 core from day one, prototype as first consumer. Iterations 5–6 of the plan
 pull the *Secret projection* and *Online play prototype* epics into this

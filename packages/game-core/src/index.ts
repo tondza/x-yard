@@ -136,6 +136,7 @@ export type {
   YardSetup,
 } from './state';
 export {
+  advanceBots,
   applyEvent,
   chooseAutoMove,
   chooseBotCommand,

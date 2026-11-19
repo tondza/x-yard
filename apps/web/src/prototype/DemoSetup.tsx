@@ -346,6 +346,51 @@ export function DemoSetup({
                 <p>Command one Agent; the Vulture is bot-controlled and hidden. Any other Agents move on their own.</p>
               </button>
             </div>
+
+            <div className="demo-engine-block">
+              <span className="demo-field-label">Rules engine</span>
+              <div className="demo-toggle" role="group" aria-label="Rules engine">
+                <button
+                  type="button"
+                  className={!config.engine ? 'active' : ''}
+                  onClick={() => onChange({ ...config, engine: false })}
+                >
+                  Legacy prototype
+                </button>
+                <button
+                  type="button"
+                  className={config.engine ? 'active' : ''}
+                  onClick={() => onChange({ ...config, engine: true })}
+                >
+                  Real engine · dev
+                </button>
+              </div>
+              {config.engine && (
+                <>
+                  <label className="demo-field">
+                    <span>Turn order</span>
+                    <select
+                      aria-label="Turn order"
+                      value={config.windowOrder}
+                      onChange={(event) =>
+                        onChange({
+                          ...config,
+                          windowOrder: event.target.value as DemoConfig['windowOrder'],
+                        })
+                      }
+                    >
+                      <option value="agents">Agents first · decision 0012</option>
+                      <option value="fugitive">Fugitive first · classic chase</option>
+                    </select>
+                  </label>
+                  <p className="demo-hint">
+                    The concurrent-window engine: bots move as their window opens, moves
+                    land immediately (no playback yet), and smuggling jobs stay on the
+                    legacy path.
+                  </p>
+                </>
+              )}
+            </div>
           </section>
         </div>
 

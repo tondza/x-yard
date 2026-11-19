@@ -2548,3 +2548,59 @@ the Missions epic, plan D6).
 tests = 12 files / 193 tests, all passing (soak included, suite < 15 s);
 `pnpm build`; `pnpm check:docs` after the count updates.
 
+---
+
+## 2026-11-19 — batch-03 implemented: the real-engine dev toggle (first playable)
+
+**The request.** "continue" — build the playable checkpoint: the demo running
+the real engine, with the window-order switch for the D1 playtest.
+
+**What changed.**
+
+1. `game-core/state`: `YardEvent` variants now carry `turn` (reducer-assigned,
+   like `seq`) so a public log projects without re-simulation; `advanceBots`
+   in `driver.ts` plays bot seats across closing windows and settles at the
+   next human decision — the adapter's heartbeat. 6 new driver tests.
+2. `apps/web/src/prototype/engineTable.ts` — the adapter: holds the
+   `GameState`, projects it into the `PrototypeState` view the existing
+   components consume (map, HUD, station cards, ghost unchanged), maps human
+   commands through `submitCommand`, collects `agentMoves` for trails. Move
+   log rows carry mode only; Agent Practice leaks no destination. Jobs are
+   rejected on this path (D6).
+3. Setup: `DemoConfig.engine` + `windowOrder`; a "Rules engine" toggle and
+   turn-order select in the Side card; `?engine=1` activates it. The wrapper
+   memoises the setup (a fresh object per render would reset the Yard) and
+   pre-validates `createYard` on the setup screen so an R15 violation fails
+   there, not inside the table.
+4. `Prototype.tsx`: engine branches in create/legal/command/orders/reset;
+   the legacy bot-Fugitive playback effect is disabled on the engine path;
+   `syncEngine` commits moves immediately with static trails (v1 — arrival
+   animation is follow-up polish); jobs panel and cash/jobs result rows
+   hidden; REAL ENGINE badge; the test hook exposes `engine` and `yard`.
+   Legacy path behaviour untouched.
+
+**Why.** Iteration 3 of the plan, brought forward for earliest playable
+feedback: the director can now play the concurrent-window engine on the
+96-station board and judge D1 (Agents-first prediction vs Fugitive-first
+reaction) by feel, on both sides.
+
+**Rejected alternatives.** Rewriting the presentational components for the
+engine (the projection keeps them unchanged and the batch reviewable);
+cinematic arrival playback in v1 (deferred — it is the expensive half of the
+UI work and blocks nothing rules-side).
+
+**Verified.** `pnpm install` exit 0; `pnpm typecheck` all 5 workspaces;
+`pnpm test` — game-core 12 files / 181 tests + map-generator 1 file / 18 =
+13 files / 199 tests, all passing; `pnpm build`; `pnpm check:docs`.
+Browser run (Playwright via the L6 workspace tooling,
+`.tools/screenshot/engine-check.mjs`, gitignored): **23/23 checks** at
+1440×900 plus a 390×844 smoke — engine toggle, Agents-first bot pre-moves,
+turns 1→5 with a scheduled appearance and a capture outcome, the log
+invariant, no destination leak, byte-identical replay of the same commands,
+Fugitive-first order, Agent Practice (human Falcon pending while bot Agents
+move, hidden bot Fugitive), legacy playback + skip regression, zero
+page/console errors. Renders (gitignored) in
+`design/moodboard/batch-03-engine/`; both inspected visually — board, badge,
+HUD and hidden Fugitive render correctly. The dev server is left running on
+:5173 for the director's playtest.
+

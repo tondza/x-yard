@@ -2842,3 +2842,30 @@ body {
   letter-spacing: 0.03em;
   color: #8a6d3b;
 }
+
+/* Real-engine dev toggle (batch-03). */
+.demo-engine-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed #c9b795;
+}
+
+.demo-field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6d5b3d;
+}
+
+.proto-engine-badge {
+  padding: 2px 6px;
+  border: 1px solid #8a6d3b;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #8a6d3b;
+}

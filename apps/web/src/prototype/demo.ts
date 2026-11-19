@@ -23,6 +23,9 @@ import map96 from '../../../../maps/prototype-96-seed-42.json';
 
 export type PlaySide = 'fugitive' | 'agent';
 
+/** Which faction's window opens first on the real-engine path (plan D1). */
+export type EngineWindowOrder = 'agents' | 'fugitive';
+
 export interface ExistingMapChoice {
   readonly id: string;
   readonly label: string;
@@ -85,6 +88,9 @@ export interface DemoConfig {
   readonly turnLimit: number;
   readonly tickets: DemoTickets;
   readonly side: PlaySide;
+  /** Dev toggle: run the real Yard engine instead of the legacy prototype loop. */
+  readonly engine: boolean;
+  readonly windowOrder: EngineWindowOrder;
 }
 
 export const NODE_CHOICES = [24, 60, 96, 192, 300, 384, 576] as const;
@@ -142,6 +148,8 @@ export function defaultDemoConfig(): DemoConfig {
       agentFoot: defaults.agentFootSteps,
     },
     side: 'fugitive',
+    engine: new URLSearchParams(window.location.search).get('engine') === '1',
+    windowOrder: 'agents',
   };
 }
 
@@ -212,5 +220,7 @@ export function describeSetup(config: DemoConfig): string {
     config.map.mode === 'generate'
       ? `generated ${config.map.targetNodes}-station map`
       : (EXISTING_MAPS.find((choice) => choice.id === config.map.existingId)?.label ?? 'map');
-  return `${map} · ${config.turnLimit} turns · ${config.side === 'agent' ? 'Agents' : 'Fugitive'}`;
+  return `${map} · ${config.turnLimit} turns · ${config.side === 'agent' ? 'Agents' : 'Fugitive'}${
+    config.engine ? ` · real engine (${config.windowOrder} first)` : ''
+  }`;
 }

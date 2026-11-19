@@ -10,9 +10,11 @@ import {
   revealAppearance,
 } from '@x-yard/game-core';
 import type {
+  GameState,
   MobilityOption,
   PrototypeAgentOrders,
   PrototypeCommand,
+  PrototypeCommandResult,
   PrototypeJobPickup,
   PrototypeLogEntry,
   PrototypeMoveOption,
@@ -23,6 +25,7 @@ import type {
 import type { GeneratedMap, NodeId } from '@x-yard/map-generator';
 
 import { DemoSetup } from './DemoSetup';
+import { createEngineTable } from './engineTable';
 import { MapStage } from './MapStage';
 import { SmugglingJobs } from './SmugglingJobs';
 import {
@@ -31,6 +34,7 @@ import {
   mapLabelFor,
   setupFromConfig,
   type DemoConfig,
+  type EngineWindowOrder,
   type PlaySide,
 } from './demo';
 import { DEFAULT_SKIN, SKIN_OPTIONS, isSkinId, type SkinId } from './skins';
@@ -124,6 +128,8 @@ interface PrototypeGameProps {
   readonly mapLabel: string;
   readonly setup: PrototypeSetup;
   readonly side: PlaySide;
+  readonly engine: boolean;
+  readonly windowOrder: EngineWindowOrder;
   readonly skin: SkinId;
   readonly onSkinChange: (skin: SkinId) => void;
   readonly onSetup: () => void;
@@ -135,6 +141,8 @@ function PrototypeGame({
   mapLabel,
   setup,
   side: initialSide,
+  engine,
+  windowOrder,
   skin,
   onSkinChange,
   onSetup,
@@ -142,13 +150,24 @@ function PrototypeGame({
   const MAP = map;
   const side = initialSide;
   const jobPickups = useMemo(() => jobPickupsForMap(MAP), [MAP]);
+  // The real-engine table (dev toggle). Its identity must stay stable across
+  // re-renders — recreating it would reset the Yard — so `setup` is memoised
+  // by the wrapper.
+  const table = useMemo(
+    () => (engine ? createEngineTable(MAP, setup, side, windowOrder) : null),
+    [MAP, setup, side, engine, windowOrder],
+  );
   const createGame = useCallback(
     (): PrototypeState =>
-      createPrototypeGame(MAP.graph, MAP.starts, MAP.seed, { ...setup, jobPickups }),
-    [MAP, setup, jobPickups],
+      engine && table !== null
+        ? table.create()
+        : createPrototypeGame(MAP.graph, MAP.starts, MAP.seed, { ...setup, jobPickups }),
+    [MAP, setup, jobPickups, engine, table],
   );
-  const [awaitingAgent, setAwaitingAgent] = useState(false);
   const [game, setGame] = useState<PrototypeState>(createGame);
+  const [awaitingAgent, setAwaitingAgent] = useState(
+    () => engine && side === 'agent' && game.phase === 'agents' && game.result === null,
+  );
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [selectedMode, setSelectedMode] = useState<MobilityOption>('taxi');
   const [pending, setPending] = useState(false);
@@ -178,8 +197,13 @@ function PrototypeGame({
 
   // The map must not advertise the next move while a turn is being revealed.
   const legal = useMemo(
-    () => (pending || game.result !== null || !canAct ? [] : legalMoves(MAP.graph, game, humanSeatId)),
-    [canAct, game, humanSeatId, pending],
+    () =>
+      pending || game.result !== null || !canAct
+        ? []
+        : engine && table !== null
+          ? table.legal(humanSeatId)
+          : legalMoves(MAP.graph, game, humanSeatId),
+    [canAct, game, humanSeatId, pending, engine, table],
   );
   const byMode = useMemo(() => {
     const map = new Map<MobilityOption, readonly PrototypeMoveOption[]>();
@@ -236,6 +260,31 @@ function PrototypeGame({
   const commitStep = useCallback((step: MoveStep): void => {
     setSeatNodes((previous) => ({ ...previous, [step.seatId]: step.to }));
   }, []);
+
+  /**
+   * Engine-path commit: moves land immediately (no playback in v1); this
+   * turn's routes stay visible as static trails, and the table settles at
+   * the next human decision.
+   */
+  const syncEngine = useCallback(
+    (before: PrototypeState, applied: Extract<PrototypeCommandResult, { ok: true }>): void => {
+      setGame(applied.state);
+      setSeatNodes(nodeMap(applied.state));
+      setAwaitingAgent(
+        side === 'agent' && applied.state.phase === 'agents' && applied.state.result === null,
+      );
+      setPending(false);
+      setActiveStep(null);
+      setAppearanceNode(null);
+      setBanner(null);
+      setSelectedStation(null);
+      const fugitiveStep = buildFugitiveStep(MAP.graph, before, applied.state, applied.move);
+      const agentSteps = buildAgentSteps(MAP.graph, before, applied.agentMoves);
+      const steps = fugitiveStep === null ? agentSteps : [fugitiveStep, ...agentSteps];
+      setTrails(steps.map(stepTrail));
+    },
+    [MAP, side],
+  );
 
   const skipPlayback = useCallback((): void => {
     const final = finalRef.current;
@@ -439,6 +488,16 @@ function PrototypeGame({
   const applyAgentOrders = useCallback(
     (orders: PrototypeAgentOrders): void => {
       if (side !== 'agent' || !awaitingAgent || busyRef.current || game.result !== null) return;
+      if (engine && table !== null) {
+        const applied = table.resolveAgents(orders);
+        if (!applied.ok) {
+          setError(applied.reason);
+          return;
+        }
+        setError(null);
+        syncEngine(game, applied);
+        return;
+      }
       const resolved = resolveAgentPhase(MAP.graph, game, orders);
       if (!resolved.ok) {
         setError(resolved.reason);
@@ -462,10 +521,13 @@ function PrototypeGame({
       setPending(true);
       void runAgentResolution(runId, resolved, agentSteps);
     },
-    [awaitingAgent, game, runAgentResolution, side],
+    [awaitingAgent, game, runAgentResolution, side, engine, table, syncEngine],
   );
 
   useEffect(() => {
+    // On the engine path the bot Fugitive is driven by advanceBots inside the
+    // adapter; this legacy playback effect must not run.
+    if (engine) return;
     if (side !== 'agent' || pending || busyRef.current || game.result !== null || game.phase !== 'fugitive') {
       return;
     }
@@ -473,11 +535,21 @@ function PrototypeGame({
       void runBotFugitive();
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [game.phase, game.turn, pending, runBotFugitive, side]);
+  }, [engine, game.phase, game.turn, pending, runBotFugitive, side]);
 
   const applyCommand = useCallback(
     (command: PrototypeCommand): void => {
       if (side !== 'fugitive' || busyRef.current || game.result !== null) return;
+      if (engine && table !== null) {
+        const applied = table.applyFugitive(command);
+        if (!applied.ok) {
+          setError(applied.reason);
+          return;
+        }
+        setError(null);
+        syncEngine(game, applied);
+        return;
+      }
       const applied = applyFugitiveCommand(MAP.graph, game, command);
       if (!applied.ok) {
         setError(applied.reason);
@@ -509,7 +581,7 @@ function PrototypeGame({
 
       void runTurn(runId, applied, resolved, fugitiveStep, agentSteps);
     },
-    [game, side],
+    [game, side, engine, table, syncEngine],
   );
 
   const handleMove = useCallback(
@@ -559,8 +631,10 @@ function PrototypeGame({
     setExpanded(false);
     setSelectedStation(null);
     setFocusRequest(null);
-    setGame(createGame());
-  }, [createGame]);
+    const fresh = createGame();
+    setGame(fresh);
+    setAwaitingAgent(engine && side === 'agent' && fresh.phase === 'agents' && fresh.result === null);
+  }, [createGame, engine, side]);
 
   const restart = useCallback((): void => {
     resetTable();
@@ -609,6 +683,8 @@ function PrototypeGame({
         state: PrototypeState;
         map: GeneratedMap;
         side: PlaySide | null;
+        engine: boolean;
+        yard: GameState | null;
         awaitingAgent: boolean;
         humanSeatId: string;
         chooseSide: (next: PlaySide) => void;
@@ -635,6 +711,8 @@ function PrototypeGame({
       state: game,
       map: MAP,
       side,
+      engine,
+      yard: table?.yard() ?? null,
       awaitingAgent,
       humanSeatId,
       chooseSide: onSetup,
@@ -682,6 +760,8 @@ function PrototypeGame({
     restart,
     selectedStation,
     side,
+    engine,
+    table,
     awaitingAgent,
     humanSeatId,
     onSetup,
@@ -737,6 +817,11 @@ function PrototypeGame({
 
         <div className="proto-meta">
           <span className="proto-side">{side === 'agent' ? 'AGENT PRACTICE' : 'FUGITIVE RUN'}</span>
+          {engine && (
+            <span className="proto-engine-badge">
+              REAL ENGINE · {windowOrder === 'agents' ? 'AGENTS FIRST' : 'FUGITIVE FIRST'}
+            </span>
+          )}
           <span>seed {game.seed}</span>
           <span>{MAP.stats.nodeCount} stations</span>
         </div>
@@ -856,7 +941,7 @@ function PrototypeGame({
             {error !== null && <p className="proto-error">{error}</p>}
           </section>
 
-          {side === 'fugitive' && humanSeat !== undefined && (
+          {side === 'fugitive' && !engine && humanSeat !== undefined && (
             <SmugglingJobs
               jobs={game.jobs}
               activeJobId={game.activeJobId}
@@ -930,7 +1015,21 @@ function PrototypeGame({
               <span>Rules reminder</span>
             </div>
             <p>
-              {side === 'agent' ? (
+              {engine ? (
+                windowOrder === 'agents' ? (
+                  <>
+                    Real engine: the Agents move first and you see their moves land before
+                    you act. Capture is checked at the end of the turn, on exact nodes —
+                    the Agents must predict you. Appearances on {game.appearanceTurns.join(', ')}.
+                  </>
+                ) : (
+                  <>
+                    Real engine: you move first and the Agents react to your ticket.
+                    Appearances on {game.appearanceTurns.join(', ')} reveal your node before
+                    the Agents move. Capture is checked at the end of the turn.
+                  </>
+                )
+              ) : side === 'agent' ? (
                 <>
                   The Fugitive moves first and stays hidden. You command Falcon; other
                   Agents move on their own. Appearances on {game.appearanceTurns.join(', ')}
@@ -976,7 +1075,7 @@ function PrototypeGame({
                 <dt>Seed</dt>
                 <dd>{game.seed}</dd>
               </div>
-              {side === 'fugitive' && (
+              {side === 'fugitive' && !engine && (
                 <>
                   <div>
                     <dt>Cash</dt>
@@ -1039,6 +1138,17 @@ export default function Prototype(): React.JSX.Element {
     try {
       const map = await loadDemoMap(config);
       if (buildRef.current !== run) return;
+      if (config.engine) {
+        // Fail on the setup screen, not inside the table: the real engine
+        // enforces R15 start separation, which some generated layouts may
+        // not satisfy for the chosen Agent count.
+        try {
+          createEngineTable(map, setupFromConfig(config), config.side, config.windowOrder).create();
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : String(caught));
+          return;
+        }
+      }
       setActive({ map, config, key: run });
     } catch (caught) {
       if (buildRef.current === run) {
@@ -1049,7 +1159,12 @@ export default function Prototype(): React.JSX.Element {
     }
   }, [config]);
 
-  if (active === null) {
+  const activeSetup = useMemo(
+    () => (active === null ? null : setupFromConfig(active.config)),
+    [active],
+  );
+
+  if (active === null || activeSetup === null) {
     return (
       <DemoSetup
         config={config}
@@ -1070,8 +1185,10 @@ export default function Prototype(): React.JSX.Element {
       key={active.key}
       map={active.map}
       mapLabel={mapLabelFor(active.config)}
-      setup={setupFromConfig(active.config)}
+      setup={activeSetup}
       side={active.config.side}
+      engine={active.config.engine}
+      windowOrder={active.config.windowOrder}
       skin={skin}
       onSkinChange={changeSkin}
       onSetup={() => {

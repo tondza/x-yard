@@ -190,6 +190,7 @@ export function submitCommand(state: GameState, command: YardCommand): CommandRe
   if (command.kind === 'set-controller') {
     const event: YardEvent = {
       seq: state.events.length,
+      turn: state.turn,
       kind: 'controller-changed',
       seatId: command.seatId,
       controller: command.controller,
@@ -206,6 +207,7 @@ export function submitCommand(state: GameState, command: YardCommand): CommandRe
     if (rejection !== null) return { ok: false, reason: rejection };
     const event: YardEvent = {
       seq: state.events.length,
+      turn: state.turn,
       kind: 'move-submitted',
       seatId: seat.id,
       mode: command.mode,
@@ -215,7 +217,12 @@ export function submitCommand(state: GameState, command: YardCommand): CommandRe
   }
 
   if (command.kind === 'hold') {
-    const event: YardEvent = { seq: state.events.length, kind: 'hold-submitted', seatId: seat.id };
+    const event: YardEvent = {
+      seq: state.events.length,
+      turn: state.turn,
+      kind: 'hold-submitted',
+      seatId: seat.id,
+    };
     return { ok: true, state: applyEvent(state, event), event };
   }
 
@@ -223,6 +230,7 @@ export function submitCommand(state: GameState, command: YardCommand): CommandRe
     // The driver reports *when*; the engine decides *what* (AGENT_RULES §6).
     const event: YardEvent = {
       seq: state.events.length,
+      turn: state.turn,
       kind: 'command-timed-out',
       seatId: seat.id,
       move: chooseAutoMove(state, seat.id),
@@ -244,7 +252,7 @@ export function applyEvent(state: GameState, event: YardEvent): GameState {
   if (state.outcome !== null) throw new Error('cannot apply an event to a finished Yard');
   const seat = seatById(state, event.seatId);
   if (seat === undefined) throw new Error(`event references unknown seat: ${event.seatId}`);
-  const stored: YardEvent = { ...event, seq: state.events.length };
+  const stored: YardEvent = { ...event, seq: state.events.length, turn: state.turn };
 
   if (stored.kind === 'controller-changed') {
     return {

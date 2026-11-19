@@ -22,6 +22,13 @@ the playtested policies ported to `state/bots.ts` (public-information
 discipline tested), policy-based timeouts, the `runBotYard` headless driver,
 and 125 seeded soak Yards including 4+16 seats. Both batches are merged to
 `main`; next is iteration 3, the first playable engine-driven demo.
+Iteration 3 (the prototype adapter) landed on `batch-03-turn-machine-prototype`:
+a dev toggle (`?engine=1` or the setup control) runs the real engine on any
+demo map, both sides, with the D1 window-order switch; 23/23 browser checks
+passed. **v1 limitation:** moves commit immediately with static trails —
+the arrival animation is follow-up polish, and the director playtest
+(including both window orders) is pending. Next: iteration 4, the replay
+oracle.
 
 **The goal.** Replace `PrototypeState` with the real `GameState`: a pure,
 deterministic, JSON-serializable, event-sourced state machine in

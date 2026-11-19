@@ -35,4 +35,4 @@ export {
   submitCommand,
 } from './engine';
 export { chooseAutoMove, chooseBotCommand } from './bots';
-export { runBotYard } from './driver';
+export { advanceBots, runBotYard } from './driver';
