@@ -38,7 +38,7 @@ Last updated: 2026-11-19.
 | `game-core`: ticket spend/refund + ticket log types | ✅ done |
 | `game-core`: seeded RNG (xorshift128+) | ✅ done |
 | `game-core`: mission, facility, gadget, skill vocabulary | ✅ types only |
-| `game-core`: turn/phase machine | 🟡 engine (batch-01) + bots/soak (batch-02) + demo dev toggle (batch-03); director playtest pending |
+| `game-core`: turn/phase machine | 🟡 engine (batch-01) + bots/soak (batch-02) + demo dev toggle (batch-03) + timed windows/HUD (batch-04); director playtest pending |
 | `game-core`: capture resolution | 🟡 headless (batch-01): end-position equality at turn end, multi-Fugitive |
 | `game-core`: appearance scheduling | 🟡 headless (batch-01): 5/10/15 and explicit schedules |
 | `game-core`: probability/shadow-set projection | ⏳ not started |

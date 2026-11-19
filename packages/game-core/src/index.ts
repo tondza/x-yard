@@ -149,6 +149,14 @@ export {
   runBotYard,
   submitCommand,
 } from './state';
+export type { WindowStatus } from './state';
+export {
+  botArrivalDelayMs,
+  PROVISIONAL_BOT_ARRIVAL_MAX_FRACTION,
+  PROVISIONAL_BOT_ARRIVAL_MIN_FRACTION,
+  PROVISIONAL_WINDOW_SECONDS,
+  windowStatus,
+} from './state';
 
 /* Local 1-vs-N prototype loop (not the full GameState). */
 export type {

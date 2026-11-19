@@ -2604,3 +2604,73 @@ page/console errors. Renders (gitignored) in
 HUD and hidden Fugitive render correctly. The dev server is left running on
 :5173 for the director's playtest.
 
+---
+
+## 2026-11-19 — batch-04 implemented: timed turn windows & the turn HUD
+
+**The request.** Work the "turn time window" concept: a configurable 30 s
+timer per turn with a HUD countdown, bots moving at random times inside the
+window, turn properties (faction, reveal, acted count) displayed in the HUD,
+and a turn log simplified to per-turn rows with reveal emphasis. Clarifying
+answers: **D8** 30 s per faction window; **D9** no compression mode — the
+window ends early when every seat of the faction has moved; **D10** summary
+rows primary with per-move detail behind an expand control. Recorded as
+ruled in the plan and appendix C.3 (R25–R27).
+
+**What changed.**
+
+1. `game-core/state/timing.ts` — pure timing primitives:
+   `PROVISIONAL_WINDOW_SECONDS = 30` (0012's starting value, director
+   expects tuning), `PROVISIONAL_BOT_ARRIVAL_MIN_FRACTION` /
+   `MAX_FRACTION` (0.05–0.35: arrivals seeded into the early part of the
+   window so bot-only windows close naturally via early close),
+   `botArrivalDelayMs` (splitmix-style hash of seed/turn/seat — never
+   `Math.random`, no `rngState` draw, same seed ⇒ same arrival order), and
+   `windowStatus` (faction, acted, total, revealDue). 7 new tests; the
+   engine still owns no clock.
+2. `apps/web/prototype/timedDriver.ts` — `TimedDriver`: per-window deadline,
+   bot submissions at seeded delays, expiry → `timeout` commands for pending
+   seats, early close reschedules, dispose/reset clear timers. Wall clock
+   decides when, never what.
+3. `engineTable.ts` split: `create()` no longer pre-plays bots;
+   `submitHuman` / `submitBot` / `submitTimeout` replace the synchronous
+   settle. `Prototype.tsx` wires the driver, arrival trails (the hidden bot
+   Fugitive leaves none), a countdown ticker, and engine-side `canAct` from
+   the open window + acted list.
+4. `TurnHud.tsx` — the turn strip (turn nr, faction colour, countdown with
+   final-seconds pulse, acted x/y, REVEAL badge), the reveal tracker (last
+   reveal T5 · n ago / next T10 · in n), and the per-turn summary log (A/F
+   chips, reveal star, auto tag, live acted count) with a show-moves expand
+   control. Setup gains the window-seconds choice (10/20/30/45/60).
+5. Counts/status/appendix/plan/backlog updated; suite now 14 files / 206
+   tests.
+
+**Why.** Iteration 4 of the plan, inserted at the director's request: the
+concurrent windows must be *felt* — time pressure, gradual information, and
+a HUD that reads the turn, not the move list. The driver/engine split keeps
+the server path (iteration 7) a reuse, not a rewrite.
+
+**Rejected alternatives.** A compression mode for bot windows (the director
+chose early close + early-biased seeded arrivals instead); drawing bot
+delays from `rngState` (would mutate state from the driver and complicate
+replay — a pure hash of seed/turn/seat is deterministic and stateless);
+deleting the per-move log entirely (ticket modes are the Agents' deduction
+surface in Agent Practice — D10 keeps them expandable).
+
+**Verified.** `pnpm install` exit 0; `pnpm typecheck` all 5 workspaces;
+`pnpm test` — game-core 13 files / 188 tests + map-generator 1 file / 18 =
+14 files / 206 tests, all passing; `pnpm build`; `pnpm check:docs` after the
+count updates. Browser run (`.tools/screenshot/windows-check.mjs`, L6
+tooling, gitignored): **24/24 checks** — countdown decreases; bots arrive
+spread over time and the bot-only window closed early at ~1.9 s of a 10 s
+window; expiry auto-moved the pending Fugitive at ~10 s with a
+`command-timed-out` event and an AUTO tag in the log; turn-5 appearance,
+tracker text and log star; one summary row per turn; expand reveals 27 move
+rows; REVEAL badge on a scaled short Yard; Agent Practice 3/4 moved with the
+human pending; legacy path regression (no strip, old log, playback + skip);
+phone smoke; zero page/console errors. One script bug found and fixed during
+verification (the test held the Fugitive still until captured, then waited
+for a turn that could not come — app behaviour was correct). Renders in
+`design/moodboard/batch-04-windows/`, inspected visually: strip, tracker and
+summary log render cleanly.
+

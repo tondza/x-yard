@@ -17,6 +17,7 @@ import {
   TICKET_MAX,
   TURN_MAX,
   TURN_MIN,
+  WINDOW_SECONDS_CHOICES,
   describeSetup,
   setupFromConfig,
   type DemoConfig,
@@ -383,10 +384,26 @@ export function DemoSetup({
                       <option value="fugitive">Fugitive first · classic chase</option>
                     </select>
                   </label>
+                  <label className="demo-field">
+                    <span>Window timer</span>
+                    <select
+                      aria-label="Window timer"
+                      value={config.windowSeconds}
+                      onChange={(event) =>
+                        onChange({ ...config, windowSeconds: Number(event.target.value) })
+                      }
+                    >
+                      {WINDOW_SECONDS_CHOICES.map((seconds) => (
+                        <option key={seconds} value={seconds}>
+                          {seconds}s per window
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <p className="demo-hint">
-                    The concurrent-window engine: bots move as their window opens, moves
-                    land immediately (no playback yet), and smuggling jobs stay on the
-                    legacy path.
+                    Each faction window runs the timer; it closes early once every seat
+                    has moved. Bots arrive at seeded random times, and expiry auto-moves
+                    anyone still pending. Smuggling jobs stay on the legacy path.
                   </p>
                 </>
               )}

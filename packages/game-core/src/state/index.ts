@@ -36,3 +36,11 @@ export {
 } from './engine';
 export { chooseAutoMove, chooseBotCommand } from './bots';
 export { advanceBots, runBotYard } from './driver';
+export type { WindowStatus } from './timing';
+export {
+  botArrivalDelayMs,
+  PROVISIONAL_BOT_ARRIVAL_MAX_FRACTION,
+  PROVISIONAL_BOT_ARRIVAL_MIN_FRACTION,
+  PROVISIONAL_WINDOW_SECONDS,
+  windowStatus,
+} from './timing';

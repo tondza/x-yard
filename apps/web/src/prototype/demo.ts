@@ -10,6 +10,7 @@
 
 import {
   PROVISIONAL_PROTOTYPE_SETUP,
+  PROVISIONAL_WINDOW_SECONDS,
   prototypeAppearanceTurns,
   type PrototypeSetup,
   type TicketBag,
@@ -91,12 +92,15 @@ export interface DemoConfig {
   /** Dev toggle: run the real Yard engine instead of the legacy prototype loop. */
   readonly engine: boolean;
   readonly windowOrder: EngineWindowOrder;
+  /** Seconds per faction window on the engine path (D8, provisional). */
+  readonly windowSeconds: number;
 }
 
 export const NODE_CHOICES = [24, 60, 96, 192, 300, 384, 576] as const;
 export const TURN_MIN = 4;
 export const TURN_MAX = 32;
 export const TICKET_MAX = 99;
+export const WINDOW_SECONDS_CHOICES = [10, 20, 30, 45, 60] as const;
 
 export const ROUTE_DENSITY_OPTIONS: readonly {
   readonly value: RouteDensity;
@@ -150,6 +154,7 @@ export function defaultDemoConfig(): DemoConfig {
     side: 'fugitive',
     engine: new URLSearchParams(window.location.search).get('engine') === '1',
     windowOrder: 'agents',
+    windowSeconds: PROVISIONAL_WINDOW_SECONDS,
   };
 }
 

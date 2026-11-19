@@ -33,6 +33,11 @@ windows + the turn HUD** (30 s configurable window timer, seeded random bot
 arrival times, countdown / faction / acted-count / reveal properties in the
 HUD, and a turn-summary log replacing the per-move detail). The replay
 oracle and everything after it shift one number down.
+Iteration 4 landed on `batch-04-turn-windows-hud`: the timed driver, seeded
+bot arrivals, the turn strip / reveal tracker / summary log, and the
+window-seconds setup control; 24/24 browser checks passed (D8/D9/D10 as
+ruled). The director playtest of the window feel — and the D1 turn-order
+verdict — is pending. Next: iteration 5, the replay oracle.
 
 **The goal.** Replace `PrototypeState` with the real `GameState`: a pure,
 deterministic, JSON-serializable, event-sourced state machine in

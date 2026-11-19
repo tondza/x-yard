@@ -74,7 +74,7 @@ pnpm build       # production build
 pnpm check:docs  # links resolve and documented counts are current
 ```
 
-`pnpm test` should report **13 test files / 199 tests**, all passing. If anything
+`pnpm test` should report **14 test files / 206 tests**, all passing. If anything
 is red *before* you have touched anything, stop and tell the maintainer — do not
 "fix" it as your first act.
 

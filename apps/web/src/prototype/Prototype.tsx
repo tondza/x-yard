@@ -12,15 +12,16 @@ import {
 import type {
   GameState,
   MobilityOption,
+  PrototypeAgentMove,
   PrototypeAgentOrders,
   PrototypeCommand,
-  PrototypeCommandResult,
   PrototypeJobPickup,
   PrototypeLogEntry,
   PrototypeMoveOption,
   PrototypeSeat,
   PrototypeSetup,
   PrototypeState,
+  YardCommand,
 } from '@x-yard/game-core';
 import type { GeneratedMap, NodeId } from '@x-yard/map-generator';
 
@@ -28,6 +29,8 @@ import { DemoSetup } from './DemoSetup';
 import { createEngineTable } from './engineTable';
 import { MapStage } from './MapStage';
 import { SmugglingJobs } from './SmugglingJobs';
+import { RevealTracker, TurnLog, TurnStrip } from './TurnHud';
+import { TimedDriver } from './timedDriver';
 import {
   defaultDemoConfig,
   loadDemoMap,
@@ -130,6 +133,7 @@ interface PrototypeGameProps {
   readonly side: PlaySide;
   readonly engine: boolean;
   readonly windowOrder: EngineWindowOrder;
+  readonly windowSeconds: number;
   readonly skin: SkinId;
   readonly onSkinChange: (skin: SkinId) => void;
   readonly onSetup: () => void;
@@ -143,6 +147,7 @@ function PrototypeGame({
   side: initialSide,
   engine,
   windowOrder,
+  windowSeconds,
   skin,
   onSkinChange,
   onSetup,
@@ -165,9 +170,7 @@ function PrototypeGame({
     [MAP, setup, jobPickups, engine, table],
   );
   const [game, setGame] = useState<PrototypeState>(createGame);
-  const [awaitingAgent, setAwaitingAgent] = useState(
-    () => engine && side === 'agent' && game.phase === 'agents' && game.result === null,
-  );
+  const [awaitingAgent, setAwaitingAgent] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [selectedMode, setSelectedMode] = useState<MobilityOption>('taxi');
   const [pending, setPending] = useState(false);
@@ -190,10 +193,15 @@ function PrototypeGame({
   const humanSeatId = side === 'agent' ? HUMAN_AGENT_ID : 'fugitive';
   const humanSeat = game.seats.find((seat) => seat.id === humanSeatId);
   const moveSource = humanSeat?.node ?? game.lastKnown;
+  // On the engine path the open window and the acted list are the truth:
+  // the human may act only while their faction's window is open and they
+  // have not acted yet. Bots trickle in on the driver's seeded schedule.
+  const engineYard = engine && table !== null ? table.yard() : null;
+  const humanActed = engineYard !== null && engineYard.acted.includes(humanSeatId);
   const canAct =
     side === 'fugitive'
-      ? game.phase === 'fugitive'
-      : side === 'agent' && game.phase === 'agents' && awaitingAgent;
+      ? game.phase === 'fugitive' && !humanActed
+      : side === 'agent' && game.phase === 'agents' && (engine ? !humanActed : awaitingAgent);
 
   // The map must not advertise the next move while a turn is being revealed.
   const legal = useMemo(
@@ -262,29 +270,78 @@ function PrototypeGame({
   }, []);
 
   /**
-   * Engine-path commit: moves land immediately (no playback in v1); this
-   * turn's routes stay visible as static trails, and the table settles at
-   * the next human decision.
+   * Engine-path sync: the timed driver calls this on every arrival, expiry
+   * and human command. Moves land as they arrive; each arrival leaves a
+   * trail, and trails reset when the turn advances. The hidden bot Fugitive
+   * (Agent Practice) leaves no trail — its route is not public.
    */
-  const syncEngine = useCallback(
-    (before: PrototypeState, applied: Extract<PrototypeCommandResult, { ok: true }>): void => {
-      setGame(applied.state);
-      setSeatNodes(nodeMap(applied.state));
-      setAwaitingAgent(
-        side === 'agent' && applied.state.phase === 'agents' && applied.state.result === null,
-      );
-      setPending(false);
-      setActiveStep(null);
-      setAppearanceNode(null);
-      setBanner(null);
-      setSelectedStation(null);
-      const fugitiveStep = buildFugitiveStep(MAP.graph, before, applied.state, applied.move);
-      const agentSteps = buildAgentSteps(MAP.graph, before, applied.agentMoves);
-      const steps = fugitiveStep === null ? agentSteps : [fugitiveStep, ...agentSteps];
-      setTrails(steps.map(stepTrail));
-    },
-    [MAP, side],
-  );
+  const driverRef = useRef<TimedDriver | null>(null);
+  const lastSeqRef = useRef(0);
+  const lastTurnRef = useRef(1);
+  const positionsRef = useRef<Readonly<Record<string, NodeId>>>({});
+  const [logExpanded, setLogExpanded] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  const syncFromDriver = useCallback((): void => {
+    if (table === null) return;
+    const yard = table.yard();
+    const view = table.view();
+    setGame(view);
+    setSeatNodes(nodeMap(view));
+    setPending(false);
+    setActiveStep(null);
+    setBanner(null);
+    setAppearanceNode(null);
+
+    const fresh = yard.events.slice(lastSeqRef.current);
+    lastSeqRef.current = yard.events.length;
+    if (yard.turn !== lastTurnRef.current) {
+      lastTurnRef.current = yard.turn;
+      setTrails([]);
+    }
+    const agentMoves: PrototypeAgentMove[] = [];
+    for (const event of fresh) {
+      let option: { mode: PrototypeMoveOption['mode']; to: NodeId } | null = null;
+      if (event.kind === 'move-submitted') option = { mode: event.mode, to: event.to };
+      else if (event.kind === 'command-timed-out') option = event.move;
+      if (option === null) continue;
+      const from = positionsRef.current[event.seatId] ?? option.to;
+      positionsRef.current = { ...positionsRef.current, [event.seatId]: option.to };
+      const seat = yard.seats.find((candidate) => candidate.id === event.seatId);
+      if (seat?.role === 'agent') {
+        agentMoves.push({ seatId: event.seatId, from, to: option.to, mode: option.mode });
+      }
+    }
+    if (agentMoves.length > 0) {
+      const steps = buildAgentSteps(MAP.graph, view, agentMoves);
+      setTrails((previous) => [...previous, ...steps.map(stepTrail)]);
+    }
+  }, [MAP, table]);
+
+  useEffect(() => {
+    if (!engine || table === null) return;
+    const yard = table.yard();
+    positionsRef.current = Object.fromEntries(yard.seats.map((seat) => [seat.id, seat.node]));
+    lastSeqRef.current = yard.events.length;
+    lastTurnRef.current = yard.turn;
+    const driver = new TimedDriver(table, windowSeconds * 1000, syncFromDriver);
+    driverRef.current = driver;
+    driver.start();
+    return () => {
+      driver.dispose();
+      driverRef.current = null;
+    };
+  }, [engine, table, windowSeconds, syncFromDriver]);
+
+  // The countdown ticker: wall clock is presentation here, never rules.
+  useEffect(() => {
+    if (!engine || game.result !== null) return;
+    const id = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(id);
+  }, [engine, game.result]);
+
+  const deadline = driverRef.current?.getDeadline() ?? null;
+  const remainingMs = deadline === null ? 0 : Math.max(0, deadline - now);
 
   const skipPlayback = useCallback((): void => {
     const final = finalRef.current;
@@ -487,15 +544,24 @@ function PrototypeGame({
 
   const applyAgentOrders = useCallback(
     (orders: PrototypeAgentOrders): void => {
-      if (side !== 'agent' || !awaitingAgent || busyRef.current || game.result !== null) return;
-      if (engine && table !== null) {
-        const applied = table.resolveAgents(orders);
-        if (!applied.ok) {
-          setError(applied.reason);
+      if (side !== 'agent' || busyRef.current || game.result !== null) return;
+      if (!engine && !awaitingAgent) return;
+      if (engine && table !== null && driverRef.current !== null) {
+        const move = orders.moves?.[HUMAN_AGENT_ID];
+        const hold = orders.holds?.includes(HUMAN_AGENT_ID) ?? false;
+        const yardCommand: YardCommand | null =
+          move !== undefined
+            ? { kind: 'move', seatId: HUMAN_AGENT_ID, mode: move.mode, to: move.to }
+            : hold
+              ? { kind: 'hold', seatId: HUMAN_AGENT_ID }
+              : null;
+        if (yardCommand === null) return;
+        const result = driverRef.current.act(yardCommand);
+        if (!result.ok) {
+          setError(result.reason);
           return;
         }
         setError(null);
-        syncEngine(game, applied);
         return;
       }
       const resolved = resolveAgentPhase(MAP.graph, game, orders);
@@ -521,7 +587,7 @@ function PrototypeGame({
       setPending(true);
       void runAgentResolution(runId, resolved, agentSteps);
     },
-    [awaitingAgent, game, runAgentResolution, side, engine, table, syncEngine],
+    [awaitingAgent, game, runAgentResolution, side, engine, table],
   );
 
   useEffect(() => {
@@ -540,14 +606,28 @@ function PrototypeGame({
   const applyCommand = useCallback(
     (command: PrototypeCommand): void => {
       if (side !== 'fugitive' || busyRef.current || game.result !== null) return;
-      if (engine && table !== null) {
-        const applied = table.applyFugitive(command);
-        if (!applied.ok) {
-          setError(applied.reason);
+      if (engine && table !== null && driverRef.current !== null) {
+        if (command.kind === 'collect-job' || command.kind === 'deliver-job') {
+          setError('illegal-job');
+          return;
+        }
+        const yardCommand: YardCommand =
+          command.kind === 'move'
+            ? { kind: 'move', seatId: 'fugitive', mode: command.mode, to: command.to }
+            : { kind: 'hold', seatId: 'fugitive' };
+        const result = driverRef.current.act(yardCommand);
+        if (!result.ok) {
+          setError(result.reason);
           return;
         }
         setError(null);
-        syncEngine(game, applied);
+        if (command.kind === 'move') {
+          const step = buildFugitiveStep(MAP.graph, game, table.view(), {
+            mode: command.mode,
+            to: command.to,
+          });
+          if (step !== null) setTrails((previous) => [...previous, stepTrail(step)]);
+        }
         return;
       }
       const applied = applyFugitiveCommand(MAP.graph, game, command);
@@ -581,7 +661,7 @@ function PrototypeGame({
 
       void runTurn(runId, applied, resolved, fugitiveStep, agentSteps);
     },
-    [game, side, engine, table, syncEngine],
+    [game, side, engine, table, MAP],
   );
 
   const handleMove = useCallback(
@@ -631,10 +711,19 @@ function PrototypeGame({
     setExpanded(false);
     setSelectedStation(null);
     setFocusRequest(null);
-    const fresh = createGame();
-    setGame(fresh);
-    setAwaitingAgent(engine && side === 'agent' && fresh.phase === 'agents' && fresh.result === null);
-  }, [createGame, engine, side]);
+    if (engine && driverRef.current !== null && table !== null) {
+      driverRef.current.reset();
+      lastSeqRef.current = 0;
+      lastTurnRef.current = 1;
+      positionsRef.current = Object.fromEntries(
+        table.yard().seats.map((seat) => [seat.id, seat.node]),
+      );
+      setTrails([]);
+    } else {
+      setGame(createGame());
+    }
+    setAwaitingAgent(false);
+  }, [createGame, engine, side, table]);
 
   const restart = useCallback((): void => {
     resetTable();
@@ -883,6 +972,16 @@ function PrototypeGame({
         />
 
         <aside className="proto-side">
+          {engine && engineYard !== null && game.result === null && (
+            <>
+              <TurnStrip
+                yard={engineYard}
+                remainingMs={remainingMs}
+                windowMs={windowSeconds * 1000}
+              />
+              <RevealTracker yard={engineYard} />
+            </>
+          )}
           <section className="side-section kit-section">
             <div className="side-heading">
               <span>{side === 'agent' ? 'Agent kit' : 'Fugitive kit'}</span>
@@ -917,10 +1016,10 @@ function PrototypeGame({
 
             <p className="now-line">
               {pending
-                ? side === 'agent' && !awaitingAgent
+                ? side === 'agent' && !canAct
                   ? 'The Fugitive is moving in secret…'
                   : 'Resolving the turn — watch each move, or skip.'
-                : side === 'agent' && !awaitingAgent
+                : side === 'agent' && !canAct
                   ? 'The Fugitive is hidden. Public information only: appearance, ticket mode and log.'
                   : selectedOptions.length > 0
                     ? `${MODES.find((entry) => entry.mode === selectedMode)?.label} → ${selectedOptions
@@ -957,6 +1056,15 @@ function PrototypeGame({
             />
           )}
 
+          {engine && engineYard !== null ? (
+            <TurnLog
+              yard={engineYard}
+              view={game}
+              expanded={logExpanded}
+              onToggleExpanded={() => setLogExpanded((value) => !value)}
+              onFocusNode={focusMapNode}
+            />
+          ) : (
           <section className="side-section">
             <div className="side-heading">
               <span>Public log</span>
@@ -986,6 +1094,7 @@ function PrototypeGame({
               ))}
             </div>
           </section>
+          )}
 
           <section className="side-section">
             <div className="side-heading">
@@ -1189,6 +1298,7 @@ export default function Prototype(): React.JSX.Element {
       side={active.config.side}
       engine={active.config.engine}
       windowOrder={active.config.windowOrder}
+      windowSeconds={active.config.windowSeconds}
       skin={skin}
       onSkinChange={changeSkin}
       onSetup={() => {

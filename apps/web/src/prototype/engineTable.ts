@@ -1,20 +1,21 @@
 /**
- * The real-engine adapter for the interactive demo (batch-03, dev toggle).
+ * The real-engine adapter for the interactive demo (batch-03, timed in
+ * batch-04).
  *
  * Holds a `GameState` from `@x-yard/game-core` and projects it into the
- * `PrototypeState` view the existing presentational components consume, so
- * the map, HUD, station cards and ghost work unchanged. Rules are never
- * re-implemented here: human commands go through `submitCommand`, bots
- * through `advanceBots`, and the view is a pure projection.
+ * `PrototypeState` view the existing presentational components consume.
+ * Rules are never re-implemented here: every submission goes through
+ * `submitCommand`. Since batch-04 the adapter does NOT play bots itself —
+ * `TimedDriver` schedules bot arrivals and window expiry in real time, so
+ * the concurrent windows are felt (plan iteration 4, D8/D9).
  *
- * v1 limitations (recorded in the plan): moves commit immediately — no
- * cinematic playback; this turn's routes draw as static trails. Smuggling
- * jobs stay on the legacy path (plan D6): the engine view carries none.
+ * Smuggling jobs stay on the legacy path (plan D6): the engine view carries
+ * none, and job commands are rejected by the caller.
  *
  * @module apps/web/prototype/engineTable
  */
 import {
-  advanceBots,
+  chooseBotCommand,
   createYard,
   legalMovesForSeat,
   PROVISIONAL_YARD_AGENT_TICKETS,
@@ -22,12 +23,8 @@ import {
   submitCommand,
 } from '@x-yard/game-core';
 import type {
+  CommandError,
   GameState,
-  MoveOption,
-  PrototypeAgentMove,
-  PrototypeCommand,
-  PrototypeCommandError,
-  PrototypeCommandResult,
   PrototypeLogEntry,
   PrototypeMoveOption,
   PrototypeSeat,
@@ -35,7 +32,6 @@ import type {
   PrototypeState,
   SeatSetup,
   YardCommand,
-  YardEvent,
   YardSetup,
 } from '@x-yard/game-core';
 import type { GeneratedMap } from '@x-yard/map-generator';
@@ -44,21 +40,25 @@ import type { EngineWindowOrder, PlaySide } from './demo';
 
 const AGENT_NAMES = ['Falcon', 'Harrier', 'Osprey', 'Merlin', 'Kestrel', 'Shrike'] as const;
 
+/** A submission outcome with the projected view, for the UI. */
+export type TableResult =
+  | { readonly ok: true; readonly state: PrototypeState }
+  | { readonly ok: false; readonly reason: CommandError };
+
 export interface EngineTable {
-  /** A fresh Yard, settled to the first human decision. */
+  /** A fresh Yard at its first window — the driver schedules the bots. */
   create(): PrototypeState;
   /** The current projected view. */
   view(): PrototypeState;
-  /** The human Fugitive's command (jobs are legacy-only and rejected). */
-  applyFugitive(command: PrototypeCommand): PrototypeCommandResult;
-  /** The human Agent's orders, then the remaining bots resolve. */
-  resolveAgents(orders: {
-    readonly moves?: Readonly<Record<string, PrototypeMoveOption>>;
-    readonly holds?: readonly string[];
-  }): PrototypeCommandResult;
+  /** A human command, through the engine's validation. */
+  submitHuman(command: YardCommand): TableResult;
+  /** A bot seat's command (driver-scheduled). A rejection is a bug: throws. */
+  submitBot(seatId: string): void;
+  /** Window expiry for one seat (driver-scheduled). A rejection is a bug. */
+  submitTimeout(seatId: string): void;
   /** Legal choices for a seat, from the engine. */
   legal(seatId: string): readonly PrototypeMoveOption[];
-  /** The raw engine state, for the dev test hook. */
+  /** The raw engine state, for the HUD and the dev test hook. */
   yard(): GameState;
 }
 
@@ -105,23 +105,6 @@ function yardSetupFor(
   };
 }
 
-function reasonFor(reason: string): PrototypeCommandError {
-  switch (reason) {
-    case 'yard-over':
-    case 'seat-captured':
-      return 'game-over';
-    case 'not-your-window':
-    case 'already-acted':
-      return 'not-fugitive-phase';
-    case 'no-such-seat':
-      return 'no-such-seat';
-    case 'illegal-job':
-      return 'illegal-job';
-    default:
-      return 'illegal-move';
-  }
-}
-
 /**
  * Project the engine state into the legacy view contract. Move rows carry
  * the mode only (never a destination), so Agent Practice leaks nothing the
@@ -140,8 +123,7 @@ function projectView(yard: GameState): PrototypeState {
 
   const fugitiveIds = new Set(yard.seats.filter((seat) => seat.role === 'fugitive').map((seat) => seat.id));
   // An Appearance fires when the Fugitive window closes: its log rows follow
-  // the last Fugitive action of that turn (which, Agents-first, is the last
-  // action of the turn).
+  // the last Fugitive action of that turn.
   const lastFugitiveEventOfTurn = new Map<number, number>();
   yard.events.forEach((event, index) => {
     if (fugitiveIds.has(event.seatId) && event.kind !== 'controller-changed') {
@@ -209,31 +191,6 @@ function projectView(yard: GameState): PrototypeState {
   };
 }
 
-/** Collect the Agent moves (with from/to) among the events new since `seqStart`. */
-function agentMovesSince(
-  before: GameState,
-  after: GameState,
-): { readonly agentMoves: readonly PrototypeAgentMove[]; readonly fugitiveMove: PrototypeMoveOption | null } {
-  const positions = new Map(before.seats.map((seat) => [seat.id, seat.node]));
-  const agentMoves: PrototypeAgentMove[] = [];
-  let fugitiveMove: PrototypeMoveOption | null = null;
-  const roleOf = new Map(before.seats.map((seat) => [seat.id, seat.role]));
-  for (const event of after.events.slice(before.events.length)) {
-    let option: MoveOption | null = null;
-    if (event.kind === 'move-submitted') option = { mode: event.mode, to: event.to };
-    else if (event.kind === 'command-timed-out') option = event.move;
-    if (option === null) continue;
-    const from = positions.get(event.seatId) ?? option.to;
-    positions.set(event.seatId, option.to);
-    if (roleOf.get(event.seatId) === 'agent') {
-      agentMoves.push({ seatId: event.seatId, from, to: option.to, mode: option.mode });
-    } else {
-      fugitiveMove = { mode: option.mode, to: option.to };
-    }
-  }
-  return { agentMoves, fugitiveMove };
-}
-
 export function createEngineTable(
   map: GeneratedMap,
   setup: PrototypeSetup,
@@ -242,58 +199,39 @@ export function createEngineTable(
 ): EngineTable {
   const seats = seatsFor(map, side);
   const yardSetup = yardSetupFor(map, setup, windowOrder);
-  let yard: GameState = advanceBots(createYard(map.graph, seats, yardSetup));
-
-  const settle = (before: GameState, next: GameState): PrototypeCommandResult => {
-    yard = advanceBots(next);
-    const { agentMoves } = agentMovesSince(before, yard);
-    return { ok: true, state: projectView(yard), move: null, agentMoves };
-  };
+  let yard: GameState = createYard(map.graph, seats, yardSetup);
 
   return {
     create(): PrototypeState {
-      yard = advanceBots(createYard(map.graph, seats, yardSetup));
+      yard = createYard(map.graph, seats, yardSetup);
       return projectView(yard);
     },
     view(): PrototypeState {
       return projectView(yard);
     },
-    applyFugitive(command: PrototypeCommand): PrototypeCommandResult {
-      if (command.kind === 'collect-job' || command.kind === 'deliver-job') {
-        return { ok: false, reason: 'illegal-job' };
-      }
-      const yardCommand: YardCommand =
-        command.kind === 'move'
-          ? { kind: 'move', seatId: 'fugitive', mode: command.mode, to: command.to }
-          : { kind: 'hold', seatId: 'fugitive' };
-      const before = yard;
-      const applied = submitCommand(yard, yardCommand);
-      if (!applied.ok) return { ok: false, reason: reasonFor(applied.reason) };
-      const result = settle(before, applied.state);
-      if (!result.ok) return result;
-      const { fugitiveMove } = agentMovesSince(before, yard);
-      return { ...result, move: command.kind === 'move' ? fugitiveMove : null };
+    submitHuman(command: YardCommand): TableResult {
+      const applied = submitCommand(yard, command);
+      if (!applied.ok) return { ok: false, reason: applied.reason };
+      yard = applied.state;
+      return { ok: true, state: projectView(yard) };
     },
-    resolveAgents(orders): PrototypeCommandResult {
-      const before = yard;
-      const move = orders.moves?.['agent-1'];
-      const hold = orders.holds?.includes('agent-1') ?? false;
-      let next = yard;
-      if (move !== undefined) {
-        const applied = submitCommand(yard, {
-          kind: 'move',
-          seatId: 'agent-1',
-          mode: move.mode,
-          to: move.to,
-        });
-        if (!applied.ok) return { ok: false, reason: reasonFor(applied.reason) };
-        next = applied.state;
-      } else if (hold) {
-        const applied = submitCommand(yard, { kind: 'hold', seatId: 'agent-1' });
-        if (!applied.ok) return { ok: false, reason: reasonFor(applied.reason) };
-        next = applied.state;
+    submitBot(seatId: string): void {
+      const applied = submitCommand(yard, chooseBotCommand(yard, seatId));
+      if (!applied.ok) {
+        throw new Error(
+          `bot command rejected: ${applied.reason} (seed ${yard.seed}, seat ${seatId}, turn ${yard.turn})`,
+        );
       }
-      return settle(before, next);
+      yard = applied.state;
+    },
+    submitTimeout(seatId: string): void {
+      const applied = submitCommand(yard, { kind: 'timeout', seatId });
+      if (!applied.ok) {
+        throw new Error(
+          `timeout rejected: ${applied.reason} (seed ${yard.seed}, seat ${seatId}, turn ${yard.turn})`,
+        );
+      }
+      yard = applied.state;
     },
     legal(seatId: string): readonly PrototypeMoveOption[] {
       return legalMovesForSeat(yard, seatId);
@@ -303,6 +241,3 @@ export function createEngineTable(
     },
   };
 }
-
-/** Re-exported for the test hook's typing. */
-export type { YardEvent };
