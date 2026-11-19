@@ -138,12 +138,14 @@ export type {
 export {
   applyEvent,
   chooseAutoMove,
+  chooseBotCommand,
   createYard,
   legalMovesForSeat,
   PROVISIONAL_YARD_AGENT_FOOT_STEPS,
   PROVISIONAL_YARD_AGENT_TICKETS,
   PROVISIONAL_YARD_FUGITIVE_FOOT_STEPS,
   PROVISIONAL_YARD_FUGITIVE_TICKETS,
+  runBotYard,
   submitCommand,
 } from './state';
 

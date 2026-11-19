@@ -30,8 +30,9 @@ export {
 } from './types';
 export {
   applyEvent,
-  chooseAutoMove,
   createYard,
   legalMovesForSeat,
   submitCommand,
 } from './engine';
+export { chooseAutoMove, chooseBotCommand } from './bots';
+export { runBotYard } from './driver';

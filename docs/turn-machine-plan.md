@@ -17,6 +17,11 @@ appearances, and the JSON round-trip oracle. Pacing chosen by the maintainer
 (2026-11-19): **earliest playable** — the prototype adapter comes right after
 bots (iteration 3), the replay oracle follows (iteration 4). D1 default
 chosen: window order switchable, Agents-first until playtested.
+Iteration 2 (bots + soak) landed the same day on `batch-02-turn-machine-bots`:
+the playtested policies ported to `state/bots.ts` (public-information
+discipline tested), policy-based timeouts, the `runBotYard` headless driver,
+and 125 seeded soak Yards including 4+16 seats. Both batches are merged to
+`main`; next is iteration 3, the first playable engine-driven demo.
 
 **The goal.** Replace `PrototypeState` with the real `GameState`: a pure,
 deterministic, JSON-serializable, event-sourced state machine in

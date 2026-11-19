@@ -21,8 +21,8 @@ import {
   type Role,
   type TransitGraph,
 } from '../types';
+import { chooseAutoMove } from './bots';
 import {
-  chooseAutoMove,
   fugitiveLogRow,
   legalMovesForSeat,
   moveRejection,

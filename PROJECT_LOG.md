@@ -2504,3 +2504,47 @@ Everything is in the working tree on `batch-01-turn-machine`, uncommitted;
 the pre-existing `AGENTS.md` edit must stay out of the batch commit (it is
 outside the scope lock).
 
+---
+
+## 2026-11-19 — batch-02 implemented: bots on the real command path + soak
+
+**The request.** Continue the guided turn-machine work (option "b"): commit
+batch-01 and start batch-02. batch-01 was committed (`f5149b7`) and
+fast-forwarded into `main`; batch-02 branched from it.
+
+**What changed.**
+
+1. `state/bots.ts` — the playtested prototype policies ported to the real
+   engine: Agent BFS toward the covered Fugitive's `lastKnown` (spread slots
+   so Agents surround rather than stack), Fugitive max-distance flee with
+   hold-when-no-improvement. Multi-Fugitive extension: Agent *i* covers
+   Fugitive *i mod F*, slot `floor(i / F)` — a documented policy choice, not
+   a game number. `chooseBotCommand` returns the same `YardCommand` a human
+   submits (E8). `chooseAutoMove` is now the faction policy, so a timeout
+   behaves like the seat's bot.
+2. `state/driver.ts` — `runBotYard`, the headless all-bot driver; the pattern
+   batch-03's local adapter reuses with a human seat interleaved.
+3. Tests: `bots.test.ts` (7) proves the public-information discipline — the
+   Agent policy is invariant to the hidden Fugitive node and follows
+   `lastKnown` — plus spread, flee/hold, both window orders, determinism, and
+   policy-based timeouts. `rules.test.ts` (5 soak cases) runs 125 seeded bot
+   Yards (line and chord fixtures, both orders, 4+16 seats) asserting
+   termination, non-negative budgets, the per-turn log invariant, gapless
+   event seqs, valid `rngState`, and byte-identical re-runs.
+4. Counts and status updated (suite now 12 files / 193 tests); appendix A,
+   plan progress, and the backlog epic row reflect batch-02 merged.
+
+**Why.** Iteration 2 of the plan: bots through the same command path are the
+prerequisite for mid-Yard takeover and for the playable adapter; the soak is
+the first instrument that exercises the window semantics at scale.
+
+**Rejected alternatives.** Redesigning the bots while porting (the director
+has playtested these behaviours; tuning waits for the playable adapter);
+porting the job-seeking Fugitive command (jobs stay on the legacy path until
+the Missions epic, plan D6).
+
+**Verified.** `pnpm install` exit 0; `pnpm typecheck` all 5 workspaces;
+`pnpm test` — game-core 11 files / 175 tests + map-generator 1 file / 18
+tests = 12 files / 193 tests, all passing (soak included, suite < 15 s);
+`pnpm build`; `pnpm check:docs` after the count updates.
+

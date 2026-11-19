@@ -61,17 +61,9 @@ export function legalMovesForSeat(state: GameState, seatId: PlayerId): readonly 
 }
 
 /**
- * The move a timed-out seat makes (AGENT_RULES.md §6: a timeout produces a
- * `CommandTimedOut` event carrying a move computed by a pure function).
- *
- * Batch-01 ships the minimal deterministic picker — the first legal move in
- * sorted order. Batch-02 replaces it with the faction bot policies; the
- * contract (pure, deterministic, never sees hidden information) does not
- * change. `null` means no legal move exists: the seat is forced to hold.
+ * The move a timed-out seat makes lives in `bots.ts` since batch-02: it is
+ * the faction policy, so a timeout behaves exactly like the seat's bot.
  */
-export function chooseAutoMove(state: GameState, seatId: PlayerId): MoveOption | null {
-  return legalMovesForSeat(state, seatId)[0] ?? null;
-}
 
 /** Shortest edge distance over all modes, or `null` when unreachable. */
 export function edgeDistance(graph: TransitGraph, from: NodeId, to: NodeId): number | null {

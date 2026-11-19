@@ -91,10 +91,11 @@ resolution, appearance scheduling, and the 4-Fugitive / 16-Agent seat model) is
 the engine's next big step and the honest replacement for the prototype loop
 (appendix A marks these "not started").
 **Seam.** `packages/game-core/src`.
-**Size.** L · **Status.** in progress — started 2026-11-19 on branch
-`batch-01-turn-machine`. Iterative plan:
-[`docs/turn-machine-plan.md`](../turn-machine-plan.md); first slice:
-[`batch-01-turn-machine.md`](batch-01-turn-machine.md). Decision
+**Size.** L · **Status.** in progress — started 2026-11-19. Iterative plan:
+[`docs/turn-machine-plan.md`](../turn-machine-plan.md). Merged: batch-01
+(engine spine, [`brief`](batch-01-turn-machine.md)) and batch-02 (bots + soak,
+[`brief`](batch-02-turn-machine-bots.md)). Next: batch-03, the prototype
+adapter — the first playable engine-driven demo. Decision
 [0033](../decisions/0033-concurrent-engine-prototype-first.md): concurrent
 core from day one, prototype as first consumer. Iterations 5–6 of the plan
 pull the *Secret projection* and *Online play prototype* epics into this
