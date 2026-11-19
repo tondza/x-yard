@@ -2387,3 +2387,120 @@ the `v0.4-clean-baseline` tag intact; CI run #1 green on the force-push; `pnpm
 typecheck`, `pnpm test` (7 files / 149 tests), `pnpm build`, `pnpm check:docs`
 (76 markdown files) all pass. Branch protection on `main` requires a PR and the
 `verify` check, with the maintainer exempt.
+
+---
+
+## 2026-11-19 — Turn-machine epic started: concurrent-core plan and batch-01 brief
+
+**The request.** Start the backlog epic *The real turn machine* on a branch,
+with an iterative implementation plan — first on the prototype, later usable
+by the real game. The director confirmed that **simultaneous turns are
+non-negotiable for production**.
+
+**What changed.**
+
+1. Branch `batch-01-turn-machine` created from `main`.
+2. [`docs/turn-machine-plan.md`](docs/turn-machine-plan.md) — the epic's plan
+   of record: one event-sourced, concurrent-window engine (no clock in
+   `game-core`), seven scope-locked iterations (headless spine → bots/soak →
+   replay oracle → prototype adapter → `projectState` → server Yards →
+   20-seat Yard), and the open design questions D1–D7 with recommended
+   defaults (window order confirmation, timeout policy, appearance placement,
+   Fugitive-side Agent visibility, crossings, multi-Fugitive separation,
+   jobs deferral, early close).
+3. [Decision 0033](docs/decisions/0033-concurrent-engine-prototype-first.md) —
+   concurrent-window semantics from the first commit; the local prototype
+   becomes the engine's first consumer through a driver that simulates
+   windows; `PrototypeState` retires to `archive/` at parity, not before.
+4. [`docs/briefs/batch-01-turn-machine.md`](docs/briefs/batch-01-turn-machine.md) —
+   the first slice: headless `GameState`, seats, event union, reducer,
+   command path, windows with early close, capture, appearances, log
+   invariant, end conditions, `chooseAutoMove`, and the JSON round-trip
+   oracle replacing the "still owed" architecture guard. Scope lock:
+   `packages/game-core/src/state/**`, `types.ts`, `index.ts`, the two guard
+   tests, the appendix, and the plan.
+5. [`docs/briefs/backlog.md`](docs/briefs/backlog.md) — the epic marked
+   **in progress** with links; iterations 5–6 noted as pulling the *Secret
+   projection* and *Online play prototype* epics into the dependency chain.
+
+**Why.** Arrival order changes outcomes under decision 0012, so concurrency
+is the reducer's semantics, not a scheduling layer — a sequential interim
+engine would be rewritten, not extended. Proving the engine headless before
+the demo depends on it keeps UI parity from masking rules bugs, and the
+driver split (local simulated windows vs server timer) is what makes the
+prototype a rehearsal for production instead of a throwaway.
+
+**Rejected alternatives.** Recorded in decision 0033: sequential-first then
+migrate; big-bang engine + UI + server replacement; keeping `PrototypeState`
+permanently as the local mode.
+
+**Verified.** `pnpm install` (up to date, exit 0), `pnpm typecheck` (all 5
+workspaces), `pnpm test` (game-core 6 files / 131 tests + map-generator
+1 file / 18 tests = 7 files / 149 tests, all passing), `pnpm build` (web
+production bundle), `pnpm check:docs` (79 markdown files, all links resolve,
+documented counts current). Docs-only change; no engine code touched yet.
+The pre-existing uncommitted `AGENTS.md` edit (+20 lines, Codespaces/run
+guidance) was left untouched in the working tree.
+
+---
+
+## 2026-11-19 — batch-01 implemented: the headless Yard engine spine
+
+**The request.** Start implementing the turn machine in a slow, guided way,
+with options at the forks and playable prototype checkpoints along the way.
+The two opening questions (window order, pacing) timed out, so the session
+proceeded on the plan's safe defaults: window order switchable with
+Agents-first (0012) until playtested, and earliest-playable pacing — the
+prototype adapter moves to iteration 3, the replay oracle to iteration 4.
+
+**What changed.**
+
+1. `packages/game-core/src/state/` — the real engine, headless:
+   `types.ts` (`GameState`, `Seat`, `YardSetup`, the event/command unions,
+   `PROVISIONAL_YARD_*` budgets), `rules.ts` (legal moves, `chooseAutoMove`,
+   R15 separation, Appearance, turn-end capture), `engine.ts` (`createYard`,
+   `submitCommand`, `applyEvent`, early window close), `index.ts`,
+   `fixtures.ts` (test-only line graph and command helpers, not in the public
+   barrel). 32 new tests across `windows.test.ts`, `capture.test.ts`,
+   `reveal.test.ts`, including a 4-Fugitive + 16-Agent Yard to the turn limit.
+2. `Phase` reworked to `'agent-window' | 'fugitive-window' | 'yard-end'`
+   (the old sequential union had no consumers). The architecture guard's
+   "GameState is still owed" placeholder is replaced by the real JSON
+   round-trip oracle over five Yard stages.
+3. Semantics landed: moves apply on arrival and the event log records order
+   (replay never re-sorts); windows close when every active seat acted;
+   timeouts resolve through pure `chooseAutoMove` (minimal deterministic
+   picker until batch-02's policies); one public log row per living Fugitive
+   per turn including the capture turn; capture is end-position equality at
+   turn end (swap ≠ capture, co-occupancy legal); Appearance fires when the
+   Fugitive window closes on 5/10/15; a capture removes one Fugitive and the
+   Yard continues (Q12).
+4. Appendix A updated (machine/capture/appearance now headless-implemented);
+   new appendix C.3 records R19–R24 (the plan's D1–D7) with implemented
+   defaults. The engine adopts the playtested MVP economy (8/4/3/2 + 8 foot
+   steps Fugitive, 10/5/3/0 + 6 Agent) as `PROVISIONAL_YARD_*`, noted under
+   Q1. Plan and status updated; the brief's scope lock widened by the
+   maintainer for the five living docs whose test-count claims `check:docs`
+   forces to track the suite (AGENT_RULES, README, project-plan, status,
+   setup).
+
+**Why.** Iteration 1 of [`docs/turn-machine-plan.md`](docs/turn-machine-plan.md):
+prove the rules headless before any UI depends on them. The driver split
+(local simulated windows vs the server's timer later) is what makes the
+prototype a rehearsal for production.
+
+**Rejected alternatives.** A separate `WindowClosed` event (window close is
+derived deterministically from "everyone acted", so an extra event would add
+a re-sorting hazard for no information); importing the prototype's appearance
+scaling (the engine defaults to the ratified schedule clipped to the Yard
+length; the adapter passes explicit scaled turns).
+
+**Verified.** `pnpm install` exit 0; `pnpm typecheck` all 5 workspaces;
+`pnpm test` — game-core 9 files / 163 tests + map-generator 1 file / 18 tests
+= 10 files / 181 tests, all passing; `pnpm build` (web bundle);
+`pnpm check:docs` — 79 markdown files, links resolve, counts current.
+`check-batch-scope` parses the widened lock (0 committed files so far).
+Everything is in the working tree on `batch-01-turn-machine`, uncommitted;
+the pre-existing `AGENTS.md` edit must stay out of the batch commit (it is
+outside the scope lock).
+

@@ -118,6 +118,35 @@ export {
 /* Scaffold fixture (not a shipped Yard map). */
 export { DEMO_BOARD } from './demo-board';
 
+/* The real Yard engine: concurrent windows, event-sourced (turn-machine plan). */
+export type {
+  AppearanceRecord,
+  CaptureRecord,
+  CommandError,
+  CommandResult,
+  GameState,
+  MoveOption,
+  Seat,
+  SeatController,
+  SeatSetup,
+  SeatStatus,
+  YardCommand,
+  YardEvent,
+  YardOutcome,
+  YardSetup,
+} from './state';
+export {
+  applyEvent,
+  chooseAutoMove,
+  createYard,
+  legalMovesForSeat,
+  PROVISIONAL_YARD_AGENT_FOOT_STEPS,
+  PROVISIONAL_YARD_AGENT_TICKETS,
+  PROVISIONAL_YARD_FUGITIVE_FOOT_STEPS,
+  PROVISIONAL_YARD_FUGITIVE_TICKETS,
+  submitCommand,
+} from './state';
+
 /* Local 1-vs-N prototype loop (not the full GameState). */
 export type {
   PrototypeAgentMove,

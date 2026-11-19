@@ -29,7 +29,7 @@ the matching `PROVISIONAL_` constant is renamed out of its provisional name with
 
 ## Appendix A. Implementation status (derived)
 
-Last updated: 2026-10-15.
+Last updated: 2026-11-19.
 
 | Area | State |
 | --- | --- |
@@ -38,9 +38,9 @@ Last updated: 2026-10-15.
 | `game-core`: ticket spend/refund + ticket log types | ✅ done |
 | `game-core`: seeded RNG (xorshift128+) | ✅ done |
 | `game-core`: mission, facility, gadget, skill vocabulary | ✅ types only |
-| `game-core`: turn/phase machine | ⏳ not started |
-| `game-core`: capture resolution | ⏳ not started |
-| `game-core`: appearance scheduling | ⏳ not started |
+| `game-core`: turn/phase machine | 🟡 headless spine (batch-01): concurrent windows, event log, command path; bots + prototype adapter pending |
+| `game-core`: capture resolution | 🟡 headless (batch-01): end-position equality at turn end, multi-Fugitive |
+| `game-core`: appearance scheduling | 🟡 headless (batch-01): 5/10/15 and explicit schedules |
 | `game-core`: probability/shadow-set projection | ⏳ not started |
 | Server: yard instances, sockets, matchmaking | ⏳ not started (scaffold only) |
 | Client: canvas map rendering | 🟡 scaffold only |
@@ -113,7 +113,10 @@ numbers, and none has a `PROVISIONAL_` constant yet. Full reasoning:
 - **Q1 is stale; Q2 is now answered.** The director ruled the pulse cycle (16 turns,
   pulses 5/10/15), which supersedes Q2 above. The ticket economy (Q1) is **still
   unratified** and must be rewritten for the 20-player scale: the MVP rules propose
-  8/4/3/2 for a single Fugitive, and the scale has changed.
+  8/4/3/2 for a single Fugitive, and the scale has changed. The Yard engine
+  (batch-01) now encodes that playtested table — plus 8/6 foot steps — as the
+  `PROVISIONAL_YARD_*` defaults; the older `PROVISIONAL_*_STARTING_TICKETS`
+  predate the re-scope and must be reconciled when Q1 is ratified.
 - **R13 — Is the loop interesting enough to build?** The validator's verdict was
   *"worth building only if three things change"*, because as specified the game
   reduces to *"don't be adjacent at the pulse, be adjacent at the pulse"*. Options:
@@ -141,9 +144,41 @@ numbers, and none has a `PROVISIONAL_` constant yet. Full reasoning:
 - **R17 — Metro topology.** A near-complete terminal graph lets a single terminal
   Agent threaten every terminal, which produced a free kill in validation.
   *Recommend:* bound terminal degree, or require the metro path to be indirect.
-- **R18 — The log invariant on the capture turn.** "Exactly one public row per living
-  Fugitive per turn" holds on resolving turns, but the capture turn currently emits
+- **R18 — The log invariant on the capture turn.** "Exactly one public row per
+  living Fugitive per turn" holds on resolving turns, but the capture turn currently emits
   zero rows. *Recommend:* pin the rule to the turn sequence unconditionally.
+  **Implemented 2026-11-19 (batch-01):** the row is appended when the Fugitive
+  acts, before any resolution, so the capture turn is reconstructible.
+
+### C.3 Questions surfaced by the turn-machine plan (2026-11-19)
+
+These are the plan's D1–D7 ([`docs/turn-machine-plan.md`](docs/turn-machine-plan.md)).
+Each has an implemented default so nothing is blocked; none is director-ratified.
+They must be settled before the server ships.
+
+- **R19 — Window order confirmation (D1).** Decision 0012 rules Agents-then-Fugitives;
+  the prototype plays Fugitive-first, and with Agents-first plus turn-end capture a
+  Fugitive that sees Agents move can always step away. *Default implemented:*
+  Agents-first, with the order as setup data so both are playtestable. *Recommend:*
+  playtest both in the prototype adapter, then confirm or amend 0012.
+- **R20 — Timeout behaviour (D3).** *Default implemented:* a timeout resolves through
+  the pure `chooseAutoMove` (batch-01 ships the minimal deterministic picker; batch-02
+  ports the faction policies); a forced hold only when no legal move exists.
+- **R21 — Appearance placement (D2).** *Default implemented:* the Appearance fires when
+  the Fugitive window closes on a scheduled turn — before the Agent window in
+  Fugitive-first order, before capture resolution in Agents-first order. The
+  Appearance is never a capture moment.
+- **R22 — Fugitive-side Agent visibility (D4).** 0012's text hides cross-faction
+  positions; the director-played prototype shows Agents to the Fugitive. *Recommend:*
+  keep prototype practice and amend 0012's wording — director's call. Not encoded in
+  the engine (visibility is `projectState`'s job); the local adapter keeps the current
+  presentation until then.
+- **R23 — Multi-Fugitive start separation (D5).** R15 is stated in the singular.
+  *Default implemented:* the strictest reading — every Agent start ≥ 3 edges from
+  *every* Fugitive start, enforced by `createYard`.
+- **R24 — Early window close (D7).** *Default implemented:* a window closes when every
+  active seat of its faction has acted; the driver's timer is only an upper bound and
+  never enters the engine.
 
 Answers should be applied by editing the brief above and striking the matching
 entry here.

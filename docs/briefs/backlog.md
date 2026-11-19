@@ -91,7 +91,14 @@ resolution, appearance scheduling, and the 4-Fugitive / 16-Agent seat model) is
 the engine's next big step and the honest replacement for the prototype loop
 (appendix A marks these "not started").
 **Seam.** `packages/game-core/src`.
-**Size.** L · **Status.** idea
+**Size.** L · **Status.** in progress — started 2026-11-19 on branch
+`batch-01-turn-machine`. Iterative plan:
+[`docs/turn-machine-plan.md`](../turn-machine-plan.md); first slice:
+[`batch-01-turn-machine.md`](batch-01-turn-machine.md). Decision
+[0033](../decisions/0033-concurrent-engine-prototype-first.md): concurrent
+core from day one, prototype as first consumer. Iterations 5–6 of the plan
+pull the *Secret projection* and *Online play prototype* epics into this
+epic's dependency chain.
 
 ### Secret projection (`projectState`)
 **Background.** Hidden information is only "hidden" today because everything is

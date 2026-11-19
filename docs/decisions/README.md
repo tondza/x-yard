@@ -73,3 +73,4 @@ Follow [`0001-native-pnpm-workspaces.md`](0001-native-pnpm-workspaces.md):
 | [0030](0030-route-cutouts-not-house-alpha.md) | Routes show through houses via a narrow layer cutout, not whole-house alpha |
 | [0031](0031-softer-house-outline-ink.md) | House/landmark outlines use a softened outline ink, separate from shadow |
 | [0032](0032-delivery-jobs-prototype.md) | Delivery jobs: public pickups, private drops, one active job, turn-consuming actions, £10 per Yard |
+| [0033](0033-concurrent-engine-prototype-first.md) | Concurrent-window engine core from day one; the prototype is its first consumer |

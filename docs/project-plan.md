@@ -249,7 +249,7 @@ All of these must be true, and each must be demonstrated, not asserted.
 | P7 | **Movement follows streets.** Every drawn legal move is a street polyline except `underground` and `special`. | Visual check plus a test that a street-following edge without geometry is refused by authoring review. |
 | P8 | **The override works every time**: with it on, the director is the Fugitive in 100 % of starts; with it off, assignment is random and seeded. | Seeded runs over many seeds. |
 | P9 | **No illegal move, no unspent-ticket desync, no forced hold that should have been a move**, across a full session. | Session plus unit tests on the legal-move enumeration. |
-| P10 | **`pnpm test` is green** across the repo (verified today: **7 test files, 149 tests**) and the prototype adds its own suites without weakening any existing one. | Full recursive suite. |
+| P10 | **`pnpm test` is green** across the repo (verified 2026-11-19: **10 test files, 181 tests**) and the prototype adds its own suites without weakening any existing one. | Full recursive suite. |
 | P11 | **`game-core` still declares `"dependencies": {}`** and TypeScript strict mode is untouched. | `architecture.test.ts` and `tsconfig`. |
 | P12 | **Every new number is a `PROVISIONAL_` constant** naming the open question it stands in for. | `grep -rn PROVISIONAL_` is the complete inventory. |
 
@@ -290,9 +290,10 @@ absent and calls the serialization oracle "still owed", and
 - **no seat abstraction**, no bot, no `GameState` serialization oracle,
   no server integration tests.
 
-Verified today: `pnpm test` is green at **7 test files, 149 tests**
-(`architecture.test.ts`, `graph.test.ts`, `rng.test.ts`, `spec-alignment.test.ts`,
-`tickets.test.ts`).
+Verified at the time of writing (2026-10, before the turn machine): the suite
+was green at 149 tests across 7 files. The engine has moved since — see
+[`turn-machine-plan.md`](turn-machine-plan.md) and [`status.md`](status.md)
+for the current state.
 
 ## 1.10 Engine decisions the prototype forces (each with the rejected alternative)
 

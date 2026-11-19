@@ -68,14 +68,18 @@ export type Gadget = 'decoy-ping' | 'counterfeit-identity' | 'alleyway-sprint';
 /** Agent active skills (GAME_VISION.md §5). */
 export type AgentSkill = 'targeted-roadblock' | 'sensor-sweep' | 'rapid-deployment';
 
-/** Ordered phases of a Yard turn (GAME_VISION.md §2). */
-export type Phase =
-  | 'yard-start'
-  | 'fugitive-phase'
-  | 'agent-phase'
-  | 'capture-resolution'
-  | 'reveal-pulse'
-  | 'yard-end';
+/**
+ * Observable phases of a Yard under the concurrent-window turn model
+ * (decision 0012, docs/turn-machine-plan.md).
+ *
+ * A turn is two windows — by default Agents then Fugitives — and every seat
+ * of the active faction may act inside its window, moves applying on arrival.
+ * Appearance and capture resolution happen atomically when windows close, so
+ * they are not resting phases; `yard-end` is terminal. The sequential
+ * `fugitive-phase → reveal-pulse → agent-phase` union this replaces was
+ * superseded by 0012 before any engine consumed it.
+ */
+export type Phase = 'agent-window' | 'fugitive-window' | 'yard-end';
 
 /** How a Fugitive was caught. §2 defines exactly one mechanism: occupation. */
 export type CaptureKind = 'occupation';

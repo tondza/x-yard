@@ -1,0 +1,37 @@
+/**
+ * The `state` module barrel: the real Yard engine (docs/turn-machine-plan.md).
+ *
+ * `PrototypeState` in ../prototype remains the local demo's engine until the
+ * adapter batch lands; nothing here imports it.
+ *
+ * @module @x-yard/game-core/state
+ */
+export type {
+  AppearanceRecord,
+  CaptureRecord,
+  CommandError,
+  CommandResult,
+  GameState,
+  MoveOption,
+  Seat,
+  SeatController,
+  SeatSetup,
+  SeatStatus,
+  YardCommand,
+  YardEvent,
+  YardOutcome,
+  YardSetup,
+} from './types';
+export {
+  PROVISIONAL_YARD_AGENT_FOOT_STEPS,
+  PROVISIONAL_YARD_AGENT_TICKETS,
+  PROVISIONAL_YARD_FUGITIVE_FOOT_STEPS,
+  PROVISIONAL_YARD_FUGITIVE_TICKETS,
+} from './types';
+export {
+  applyEvent,
+  chooseAutoMove,
+  createYard,
+  legalMovesForSeat,
+  submitCommand,
+} from './engine';
