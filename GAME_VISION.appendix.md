@@ -179,6 +179,18 @@ They must be settled before the server ships.
 - **R24 — Early window close (D7).** *Default implemented:* a window closes when every
   active seat of its faction has acted; the driver's timer is only an upper bound and
   never enters the engine.
+- **R25 — Window length (D8, plan iteration 4).** **RULED 2026-11-19:** 30 seconds per
+  faction window (two per turn), configurable. The value stays `PROVISIONAL_WINDOW_SECONDS`
+  because the director expects to tune it; it lives in the driver, never the engine.
+- **R26 — Bot arrival times (D9, plan iteration 4).** **RULED 2026-11-19:** no compression
+  mode; windows end early when every seat of the faction has moved. Bots submit at seeded
+  random delays within the early part of the window — `PROVISIONAL_BOT_ARRIVAL_MIN_FRACTION`
+  / `PROVISIONAL_BOT_ARRIVAL_MAX_FRACTION` — so the same seed reproduces the same arrival
+  order and bot-only windows close naturally after a few seconds.
+- **R27 — Turn log detail (D10, plan iteration 4).** **RULED 2026-11-19:** the engine-path
+  public log shows per-turn summary rows (turn number, faction identity, reveal marker) plus
+  a reveal tracker (turns since last / until next); per-move detail stays available behind a
+  small expand control. The legacy log is untouched.
 
 Answers should be applied by editing the brief above and striking the matching
 entry here.

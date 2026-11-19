@@ -96,9 +96,11 @@ the engine's next big step and the honest replacement for the prototype loop
 (engine spine, [`brief`](batch-01-turn-machine.md)), batch-02 (bots + soak,
 [`brief`](batch-02-turn-machine-bots.md)) and batch-03 (prototype adapter —
 the real-engine dev toggle, [`brief`](batch-03-turn-machine-prototype.md);
-director playtest pending). Next: batch-04, the replay oracle. Decision
+director playtest pending). Next: batch-04, timed turn windows + the turn
+HUD (director request 2026-11-19; plan D8–D11), then the replay oracle.
+Decision
 [0033](../decisions/0033-concurrent-engine-prototype-first.md): concurrent
-core from day one, prototype as first consumer. Iterations 5–6 of the plan
+core from day one, prototype as first consumer. Iterations 6–7 of the plan
 pull the *Secret projection* and *Online play prototype* epics into this
 epic's dependency chain.
 
