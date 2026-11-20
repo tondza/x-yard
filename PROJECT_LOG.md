@@ -2674,3 +2674,45 @@ for a turn that could not come — app behaviour was correct). Renders in
 `design/moodboard/batch-04-windows/`, inspected visually: strip, tracker and
 summary log render cleanly.
 
+## 2026-11-20 — batch-05 implemented: turn log refinement, arrival animation & camera policy
+
+**The request.** Director playtest: the turn log should always show the
+Fugitive's transport mode (nothing on a hold) and never Agent modes; movement
+should be conveyed by animated paths instead of per-move text. Follow-up
+(2026-11-20): while it is the player's turn to act, other movers must not pan
+or zoom the camera; the Fugitive side watches Agent arrivals, a public reveal
+may be focused, and each window start recentres on the player. Recorded in the
+plan and appendix as **D12** and **D13** (R27–R29).
+
+**What changed.** `TurnHud.tsx` renders a coloured Fugitive mode chip per turn
+row (skipping holds), removes Agent modes from the log and filters expanded
+detail to reveals/result. `Prototype.tsx` keeps a display-position ref apart
+from the engine-position ref: arrivals and the human's own move enqueue a
+`MoveStep`, tokens animate through `AnimatedToken`, positions/trails commit on
+landing, and timeout chains from past turns snap. Restart/unmount clear the
+queue. `MapStage.tsx` follows only the player's own step plus Agent steps when
+playing the Fugitive; window starts and public appearances issue one-shot
+`focusRequest`s. `useMapCamera.ts` now keys its follow effect on the focus
+*value* signature instead of a fresh `playTarget` object — that identity bug
+made every unrelated re-render (including each bot arrival) reassert framing.
+The legacy path is untouched; the hidden bot Fugitive animates and moves the
+camera not at all.
+
+**Verified.** `pnpm --filter @x-yard/web typecheck` and `pnpm build` green.
+Browser run (`.tools/screenshot/motion-check.mjs`, L6 tooling): **21/21
+checks** — bot arrival animation with held display position until landing,
+trails, Fugitive-side camera follows arrivals, human move animates, mode chip
+on T1 and none on a hold, no Agent modes anywhere in the log, camera recentres
+on the player at window start, Agent-side camera perfectly stable while other
+agents animate, restart clears state, hidden bot Fugitive still produces a
+public mode chip from the ticket log, legacy playback regression, phone smoke,
+zero page/console errors. Short-Yard run (`.tools/screenshot/reveal-check.mjs`):
+appearance pans to the public node. Renders in
+`design/moodboard/batch-05-motion/`, inspected visually: the mid-flight token,
+banner and HUD are clean.
+
+**Rejected alternatives.** Camera suppression via CSS/animation pause (would
+freeze the game clock); following every mover (the distraction the director
+reported); keeping the log as per-move rows with mode text (replaced by
+animation).
+

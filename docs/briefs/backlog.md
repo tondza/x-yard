@@ -98,10 +98,10 @@ the engine's next big step and the honest replacement for the prototype loop
 the real-engine dev toggle, [`brief`](batch-03-turn-machine-prototype.md);
 director playtest pending) and batch-04 (timed turn windows + turn HUD,
 [`brief`](batch-04-turn-windows-hud.md); D8/D9/D10 ruled, playtest pending).
-Next: batch-05, turn log refinement + arrival animation (director playtest
-feedback; D10 refined, D12), then the replay oracle. Decision
+Batch-05 (turn log refinement, arrival animation + camera policy; D10 refined,
+D12/D13) is implemented on `batch-05-turn-log-motion`; next: replay oracle. Decision
 [0033](../decisions/0033-concurrent-engine-prototype-first.md): concurrent
-core from day one, prototype as first consumer. Iterations 6–7 of the plan
+core from day one, prototype as first consumer. Iterations 7–8 of the plan
 pull the *Secret projection* and *Online play prototype* epics into this
 epic's dependency chain.
 

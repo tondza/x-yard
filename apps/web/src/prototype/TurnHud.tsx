@@ -13,8 +13,10 @@
  * @module apps/web/prototype/TurnHud
  */
 import { windowStatus } from '@x-yard/game-core';
-import type { GameState, PrototypeLogEntry, PrototypeState } from '@x-yard/game-core';
+import type { GameState, LoggedTransport, PrototypeLogEntry, PrototypeState } from '@x-yard/game-core';
 import type { NodeId } from '@x-yard/map-generator';
+
+import { MOVE_STYLE } from './motion';
 
 function formatCountdown(ms: number): string {
   const totalSeconds = Math.ceil(ms / 1000);
@@ -101,6 +103,34 @@ function moveText(entry: PrototypeLogEntry, view: PrototypeState): string {
   return `${name.toUpperCase()} · ${entry.mode.toUpperCase()}`;
 }
 
+/**
+ * The Fugitive's public ticket mode for a turn (D10 refined): always on the
+ * turn row, nothing when the Fugitive held. Agent modes are deliberately
+ * absent — movement is conveyed by the animated paths instead (D12).
+ */
+function fugitiveModeChip(yard: GameState, turn: number): React.JSX.Element | null {
+  const rows = yard.ticketLog.filter((row) => row.turn === turn && row.mode !== 'hold');
+  if (rows.length === 0) return null;
+  return (
+    <>
+      {rows.map((row) => {
+        const mode = row.mode as LoggedTransport;
+        const style = mode === 'unknown' || mode === 'hold' ? undefined : MOVE_STYLE[mode];
+        return (
+          <span
+            key={row.fugitiveId}
+            className="fugitive-mode"
+            style={{ color: style?.colour ?? '#6d5b3d' }}
+            title={`Fugitive ticket: ${style?.label ?? 'unknown'}`}
+          >
+            {(style?.label ?? 'Unknown').toUpperCase()}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export function TurnLog({
   yard,
   view,
@@ -122,7 +152,7 @@ export function TurnLog({
       <div className="side-heading">
         <span>Turn log</span>
         <button type="button" className="log-expand" onClick={onToggleExpanded}>
-          {expanded ? 'hide moves' : 'show moves'}
+          {expanded ? 'hide details' : 'details'}
         </button>
       </div>
       <div className="log-list turn-log">
@@ -130,7 +160,14 @@ export function TurnLog({
           const reveal = yard.appearances.find((record) => record.turn === turn);
           const auto = yard.events.some((event) => event.turn === turn && event.kind === 'command-timed-out');
           const current = turn === yard.turn && yard.outcome === null;
-          const rows = expanded ? view.log.filter((entry) => entry.turn === turn) : [];
+          // Expanded detail keeps the public reveals and the result only;
+          // the Fugitive's mode is already on the row, agent moves are shown
+          // by the animated paths (D10 refined / D12).
+          const rows = expanded
+            ? view.log.filter(
+                (entry) => entry.turn === turn && (entry.kind === 'appearance' || entry.kind === 'result'),
+              )
+            : [];
           return (
             <div key={turn} className={`turn-row${current ? ' current' : ''}`}>
               <button
@@ -152,6 +189,7 @@ export function TurnLog({
                 >
                   F
                 </span>
+                {fugitiveModeChip(yard, turn)}
                 {reveal !== undefined && (
                   <span className="reveal-star" title={`Reveal at ${reveal.node}`}>
                     ★

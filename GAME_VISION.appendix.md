@@ -199,6 +199,14 @@ They must be settled before the server ships.
   naming banner, the position commits when the animation lands, and the trail stays for the
   turn. Presentation-only: a queue serializes overlapping arrivals; engine state, windows and
   countdowns are unaffected. The hidden bot Fugitive in Agent Practice animates nothing.
+- **R29 — Arrival camera policy (D13, plan iteration 5).** **RULED 2026-11-20:** on the
+  player's own window (Agent window in Agent Practice, Fugitive window as the Fugitive),
+  the camera stays on the player's seat: other movers' animations never pan or zoom. The
+  Fugitive side watches Agent arrivals during the Agent window — that is the information
+  phase. A public Fugitive appearance may pan to the revealed node so the player can
+  memorise it; the next window start recentres on the player. The hidden bot Fugitive
+  never moves the camera. The follow camera reacts to focus *values*, not unrelated
+  re-renders (otherwise every arrival reasserts framing).
 
 Answers should be applied by editing the brief above and striking the matching
 entry here.

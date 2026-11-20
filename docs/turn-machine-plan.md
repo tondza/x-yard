@@ -42,8 +42,10 @@ verdict — is pending.
 feedback:** the turn log shows the Fugitive's ticket mode on every turn row
 (nothing on hold turns), agent transport modes are removed from the log, and
 movement is conveyed by **animated route paths** (the deferred arrival
-animation, promoted). The replay oracle and everything after shift one
-number down.
+animation, promoted). Director follow-up 2026-11-20 (D13): the camera must stay
+on the player during their own window, follow Agent arrivals only for the
+Fugitive side, pan to public appearances, and recentre on the player at each
+window start. The replay oracle and everything after shift one number down.
 
 **The goal.** Replace `PrototypeState` with the real `GameState`: a pure,
 deterministic, JSON-serializable, event-sourced state machine in
@@ -162,6 +164,7 @@ AGENT_RULES §4. They must be settled before the server ships (iteration 6).
 | D10 | Turn log detail. The director wants per-turn summary rows (turn nr, faction identity, reveal marker), not per-move rows; ticket modes remain the Agents' deduction surface in Agent Practice. | **RULED 2026-11-19 (director):** summary rows primary; per-move detail behind a small expand control. **Refined by playtest the same day:** the Fugitive's ticket mode sits on the turn row itself, always visible (nothing on hold turns); agent modes are removed from the log entirely; expanded detail keeps reveals/result. Engine path only; legacy log untouched. | Director answer + playtest refinement. |
 | D11 | Timeout UX. What the player sees as their window expires. | Countdown pulses in the final seconds; expiry auto-moves the seat via the faction policy (R20) and the log/strip shows it was an auto-move. | R20 default; presentation unruled. |
 | D12 | How movement is conveyed. The director wants animated movement paths ("who moved where") rather than agent log detail. | **RULED 2026-11-19 (playtest):** arrivals animate the mover's token along its route with a naming banner; positions commit on landing; trails persist for the turn. Presentation-only queue; engine state and timers unaffected. The hidden bot Fugitive (Agent Practice) still animates nothing. | Director playtest request; promotes the deferred arrival animation. |
+| D13 | Camera behaviour while other seats animate. It is distracting to have the camera pan/zoom mid-decision. | **RULED 2026-11-20:** during the player's own window the camera stays on the player (only their own move is followed); the Fugitive side follows Agent arrivals during the Agent window; a public appearance may pan to the revealed node; each window start recentres on the player; other Fugitives and the hidden bot Fugitive never move the camera. | Director request; appendix R29. |
 
 ## 4. Invariants every iteration must keep
 

@@ -270,68 +270,200 @@ function PrototypeGame({
   }, []);
 
   /**
-   * Engine-path sync: the timed driver calls this on every arrival, expiry
-   * and human command. Moves land as they arrive; each arrival leaves a
-   * trail, and trails reset when the turn advances. The hidden bot Fugitive
-   * (Agent Practice) leaves no trail — its route is not public.
+   * Engine-path presentation (batch-05, D12): arrivals animate. The engine
+   * state is already final; a presentation queue serializes the movers,
+   * each token travels its route (`AnimatedToken`), and the displayed
+   * position commits when the animation lands. Rules, windows and the
+   * countdown never wait for an animation. The hidden bot Fugitive (Agent
+   * Practice) animates nothing.
    */
   const driverRef = useRef<TimedDriver | null>(null);
   const lastSeqRef = useRef(0);
-  const lastTurnRef = useRef(1);
-  const positionsRef = useRef<Readonly<Record<string, NodeId>>>({});
+  const yardPosRef = useRef<Readonly<Record<string, NodeId>>>({});
+  const displayPosRef = useRef<Readonly<Record<string, NodeId>>>({});
+  const pendingSeatsRef = useRef<Set<string>>(new Set());
+  const animQueueRef = useRef<{ readonly step: MoveStep; readonly turn: number }[]>([]);
+  const animPlayingRef = useRef(false);
+  const animTimerRef = useRef<number | null>(null);
+  const lastAnimatedTurnRef = useRef(1);
+  const enqueuedSeqsRef = useRef<Set<number>>(new Set());
+  const lastWindowRef = useRef<string | null>(null);
+  const lastAppearanceCountRef = useRef(0);
   const [logExpanded, setLogExpanded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+
+  const clearAnimation = useCallback((): void => {
+    if (animTimerRef.current !== null) {
+      window.clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    animQueueRef.current = [];
+    pendingSeatsRef.current.clear();
+    enqueuedSeqsRef.current.clear();
+    animPlayingRef.current = false;
+    setActiveStep(null);
+    setBanner(null);
+  }, []);
+
+  /** Play the next queued arrival; commit its position and trail on landing. */
+  const playNext = (): void => {
+    if (animPlayingRef.current) return;
+    const item = animQueueRef.current.shift();
+    if (item === undefined) return;
+    animPlayingRef.current = true;
+    setActiveStep(item.step);
+    setBanner(
+      item.step.role === 'fugitive'
+        ? { kind: 'fugitive', step: item.step }
+        : { kind: 'agents', step: item.step, index: 0, total: 1 },
+    );
+    animTimerRef.current = window.setTimeout(() => {
+      animTimerRef.current = null;
+      pendingSeatsRef.current.delete(item.step.seatId);
+      displayPosRef.current = { ...displayPosRef.current, [item.step.seatId]: item.step.to };
+      setSeatNodes({ ...displayPosRef.current });
+      if (item.turn !== lastAnimatedTurnRef.current) {
+        lastAnimatedTurnRef.current = item.turn;
+        setTrails([stepTrail(item.step)]);
+      } else {
+        setTrails((previous) => [...previous, stepTrail(item.step)]);
+      }
+      setActiveStep(null);
+      setBanner(null);
+      animPlayingRef.current = false;
+      playNext();
+    }, STEP_LEAD_MS + item.step.duration + STEP_GAP_MS);
+  };
 
   const syncFromDriver = useCallback((): void => {
     if (table === null) return;
     const yard = table.yard();
     const view = table.view();
     setGame(view);
-    setSeatNodes(nodeMap(view));
     setPending(false);
-    setActiveStep(null);
-    setBanner(null);
     setAppearanceNode(null);
+    let revealNode: NodeId | null = null;
 
     const fresh = yard.events.slice(lastSeqRef.current);
     lastSeqRef.current = yard.events.length;
-    if (yard.turn !== lastTurnRef.current) {
-      lastTurnRef.current = yard.turn;
-      setTrails([]);
-    }
-    const agentMoves: PrototypeAgentMove[] = [];
     for (const event of fresh) {
       let option: { mode: PrototypeMoveOption['mode']; to: NodeId } | null = null;
       if (event.kind === 'move-submitted') option = { mode: event.mode, to: event.to };
       else if (event.kind === 'command-timed-out') option = event.move;
       if (option === null) continue;
-      const from = positionsRef.current[event.seatId] ?? option.to;
-      positionsRef.current = { ...positionsRef.current, [event.seatId]: option.to };
+      const from = yardPosRef.current[event.seatId] ?? option.to;
+      yardPosRef.current = { ...yardPosRef.current, [event.seatId]: option.to };
       const seat = yard.seats.find((candidate) => candidate.id === event.seatId);
-      if (seat?.role === 'agent') {
-        agentMoves.push({ seatId: event.seatId, from, to: option.to, mode: option.mode });
+      const isFugitive = seat?.role === 'fugitive';
+      // The hidden bot Fugitive leaves no public trace at all.
+      if (isFugitive && side === 'agent') continue;
+      // The human's own move was queued by applyCommand with display positions.
+      if (enqueuedSeqsRef.current.has(event.seq)) {
+        enqueuedSeqsRef.current.delete(event.seq);
+        continue;
+      }
+      if (event.turn !== yard.turn) {
+        // A past-turn event (expiry chain): commit without animation.
+        displayPosRef.current = { ...displayPosRef.current, [event.seatId]: option.to };
+        continue;
+      }
+      const step = isFugitive
+        ? buildFugitiveStep(
+            MAP.graph,
+            { ...view, seats: view.seats.map((s) => (s.id === event.seatId ? { ...s, node: from } : s)) },
+            view,
+            option,
+          )
+        : (buildAgentSteps(MAP.graph, view, [
+            { seatId: event.seatId, from, to: option.to, mode: option.mode },
+          ])[0] ?? null);
+      if (step !== null) {
+        animQueueRef.current.push({ step, turn: event.turn });
+        pendingSeatsRef.current.add(event.seatId);
+      } else {
+        displayPosRef.current = { ...displayPosRef.current, [event.seatId]: option.to };
       }
     }
-    if (agentMoves.length > 0) {
-      const steps = buildAgentSteps(MAP.graph, view, agentMoves);
-      setTrails((previous) => [...previous, ...steps.map(stepTrail)]);
+
+    // Seats not in flight snap to the engine truth; in-flight seats keep
+    // their displayed position until their animation lands.
+    const displayed = { ...displayPosRef.current };
+    for (const seat of yard.seats) {
+      if (!pendingSeatsRef.current.has(seat.id)) displayed[seat.id] = seat.node;
     }
-  }, [MAP, table]);
+    displayPosRef.current = displayed;
+    setSeatNodes(displayed);
+
+    // A new public appearance may pan to the revealed node so the player can
+    // memorise it; at each window boundary the camera returns to the human
+    // seat. The hidden bot never moves the camera: a reveal is already public.
+    if (yard.appearances.length > lastAppearanceCountRef.current) {
+      revealNode = yard.appearances[yard.appearances.length - 1]?.node ?? null;
+    }
+    lastAppearanceCountRef.current = yard.appearances.length;
+    const windowKey = `${yard.turn}:${yard.phase}`;
+    const windowChanged = lastWindowRef.current !== windowKey;
+    lastWindowRef.current = windowKey;
+    const ownNode =
+      yard.seats.find((seat) => seat.id === humanSeatId)?.node ?? displayPosRef.current[humanSeatId];
+    if (revealNode !== null) {
+      const target = revealNode;
+      setFocusRequest((previous) => ({ node: target, nonce: (previous?.nonce ?? 0) + 1 }));
+    } else if (windowChanged && yard.phase !== 'yard-end' && ownNode !== undefined) {
+      setFocusRequest((previous) => ({ node: ownNode, nonce: (previous?.nonce ?? 0) + 1 }));
+    }
+
+    if (yard.outcome !== null) {
+      // The Yard is over: land everything so the board is final under the
+      // result overlay.
+      if (animTimerRef.current !== null) {
+        window.clearTimeout(animTimerRef.current);
+        animTimerRef.current = null;
+      }
+      const landed = { ...displayPosRef.current };
+      for (const item of animQueueRef.current) landed[item.step.seatId] = item.step.to;
+      displayPosRef.current = landed;
+      setSeatNodes(landed);
+      animQueueRef.current = [];
+      pendingSeatsRef.current.clear();
+      animPlayingRef.current = false;
+      setActiveStep(null);
+      setBanner(null);
+      return;
+    }
+
+    // Idle and the turn has moved on: start the new turn with clean trails.
+    if (
+      !animPlayingRef.current &&
+      animQueueRef.current.length === 0 &&
+      yard.turn !== lastAnimatedTurnRef.current
+    ) {
+      lastAnimatedTurnRef.current = yard.turn;
+      setTrails([]);
+    }
+    playNext();
+  }, [MAP, table, side, humanSeatId]);
 
   useEffect(() => {
     if (!engine || table === null) return;
     const yard = table.yard();
-    positionsRef.current = Object.fromEntries(yard.seats.map((seat) => [seat.id, seat.node]));
+    const positions = Object.fromEntries(yard.seats.map((seat) => [seat.id, seat.node]));
+    yardPosRef.current = positions;
+    displayPosRef.current = positions;
     lastSeqRef.current = yard.events.length;
-    lastTurnRef.current = yard.turn;
+    lastAnimatedTurnRef.current = yard.turn;
+    lastWindowRef.current = null;
+    lastAppearanceCountRef.current = yard.appearances.length;
+    setSeatNodes(positions);
     const driver = new TimedDriver(table, windowSeconds * 1000, syncFromDriver);
     driverRef.current = driver;
     driver.start();
     return () => {
       driver.dispose();
       driverRef.current = null;
+      clearAnimation();
     };
-  }, [engine, table, windowSeconds, syncFromDriver]);
+  }, [engine, table, windowSeconds, syncFromDriver, clearAnimation]);
 
   // The countdown ticker: wall clock is presentation here, never rules.
   useEffect(() => {
@@ -615,19 +747,44 @@ function PrototypeGame({
           command.kind === 'move'
             ? { kind: 'move', seatId: 'fugitive', mode: command.mode, to: command.to }
             : { kind: 'hold', seatId: 'fugitive' };
+        // Queue the human's own move for animation BEFORE acting: the act
+        // advances the turn, and sync must not double-queue this event.
+        let queuedSeq: number | null = null;
+        if (command.kind === 'move') {
+          const from = displayPosRef.current['fugitive'] ?? game.seats.find((s) => s.id === 'fugitive')?.node;
+          if (from !== undefined && from !== command.to) {
+            const beforeView = {
+              ...game,
+              seats: game.seats.map((s) => (s.id === 'fugitive' ? { ...s, node: from } : s)),
+            };
+            const afterView = {
+              ...game,
+              seats: game.seats.map((s) => (s.id === 'fugitive' ? { ...s, node: command.to } : s)),
+            };
+            const step = buildFugitiveStep(MAP.graph, beforeView, afterView, {
+              mode: command.mode,
+              to: command.to,
+            });
+            if (step !== null) {
+              queuedSeq = table.yard().events.length;
+              enqueuedSeqsRef.current.add(queuedSeq);
+              animQueueRef.current.push({ step, turn: game.turn });
+              pendingSeatsRef.current.add('fugitive');
+            }
+          }
+        }
         const result = driverRef.current.act(yardCommand);
         if (!result.ok) {
+          if (queuedSeq !== null) {
+            enqueuedSeqsRef.current.delete(queuedSeq);
+            animQueueRef.current.pop();
+            pendingSeatsRef.current.delete('fugitive');
+          }
           setError(result.reason);
           return;
         }
         setError(null);
-        if (command.kind === 'move') {
-          const step = buildFugitiveStep(MAP.graph, game, table.view(), {
-            mode: command.mode,
-            to: command.to,
-          });
-          if (step !== null) setTrails((previous) => [...previous, stepTrail(step)]);
-        }
+        playNext();
         return;
       }
       const applied = applyFugitiveCommand(MAP.graph, game, command);
@@ -712,18 +869,24 @@ function PrototypeGame({
     setSelectedStation(null);
     setFocusRequest(null);
     if (engine && driverRef.current !== null && table !== null) {
+      clearAnimation();
       driverRef.current.reset();
-      lastSeqRef.current = 0;
-      lastTurnRef.current = 1;
-      positionsRef.current = Object.fromEntries(
+      const positions = Object.fromEntries(
         table.yard().seats.map((seat) => [seat.id, seat.node]),
       );
+      yardPosRef.current = positions;
+      displayPosRef.current = positions;
+      lastSeqRef.current = 0;
+      lastAnimatedTurnRef.current = 1;
+      lastWindowRef.current = null;
+      lastAppearanceCountRef.current = 0;
+      setSeatNodes(positions);
       setTrails([]);
     } else {
       setGame(createGame());
     }
     setAwaitingAgent(false);
-  }, [createGame, engine, side, table]);
+  }, [createGame, engine, side, table, clearAnimation]);
 
   const restart = useCallback((): void => {
     resetTable();
@@ -781,6 +944,7 @@ function PrototypeGame({
         legal: readonly PrototypeMoveOption[];
         pending: boolean;
         activeStep: { seatId: string; from: string; to: string; mode: string } | null;
+        focusRequest: { node: NodeId; nonce: number } | null;
         trails: number;
         expanded: boolean;
         selectedStation: NodeId | null;
@@ -818,6 +982,7 @@ function PrototypeGame({
               mode: activeStep.mode,
             },
       trails: trails.length,
+      focusRequest,
       expanded,
       selectedStation,
       lastAppearanceTurn: game.lastAppearanceTurn,
@@ -944,6 +1109,7 @@ function PrototypeGame({
           map={MAP}
           skin={skin}
           playSide={side}
+          followAgentSteps={!engine || side === 'fugitive'}
           focusSeatId={humanSeatId}
           showFugitive={side === 'fugitive'}
           moveSource={moveSource}

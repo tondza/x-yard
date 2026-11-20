@@ -38,6 +38,8 @@ interface MapStageProps {
   readonly map: GeneratedMap;
   readonly skin: SkinId;
   readonly playSide: 'fugitive' | 'agent';
+  /** Engine path: bot Agent arrivals are followed only for the Fugitive side. */
+  readonly followAgentSteps: boolean;
   readonly focusSeatId: string;
   readonly showFugitive: boolean;
   readonly moveSource: NodeId;
@@ -163,6 +165,7 @@ export function MapStage({
   map,
   skin,
   playSide,
+  followAgentSteps,
   focusSeatId,
   showFugitive,
   moveSource,
@@ -245,9 +248,9 @@ export function MapStage({
     const nodeById = new Map(displayMap.graph.nodes.map((node) => [node.id, node]));
     const points: MapPoint[] = [];
 
-    // Play view stays on the Fugitive and, while a move is being revealed, the
-    // mover's actual route. Framing every seat at once would zoom back out to
-    // the whole-city view the camera exists to avoid.
+    // Play view stays on the human seat and, optionally, the mover's route.
+    // Framing every seat at once would zoom back out to the whole-city view
+    // the camera exists to avoid.
     const focusSeat = seats.find((seat) => seat.id === focusSeatId) ?? seats[0];
     const focusNode = focusSeat === undefined ? undefined : nodeById.get(focusSeat.node);
     if (focusNode !== undefined) points.push({ x: focusNode.x, y: focusNode.y });
@@ -258,16 +261,19 @@ export function MapStage({
         focusNode === undefined || destination === undefined
           ? 0
           : Math.hypot(destination.x - focusNode.x, destination.y - focusNode.y);
-      // The Fugitive's own move is always followed. An Agent is only followed
-      // while the move is near enough to matter; a distant Agent should not make
-      // the camera zoom out just to show an off-screen token.
-      if (displayStep.role === 'fugitive' || distance <= AGENT_FOCUS_RADIUS) {
-        points.push(...displayStep.points);
-      }
+      // Only the human's own move is always followed. While playing an Agent,
+      // other movers must not pull the camera away from the seat being played:
+      // that is the whole point of the Agent window. The Fugitive side, by
+      // contrast, watches Agent arrivals as its information phase. Other
+      // Fugitives are never followed — their moves are not the player's.
+      const isOwn = displayStep.seatId === focusSeatId;
+      const isWatchedAgent =
+        followAgentSteps && displayStep.role === 'agent' && distance <= AGENT_FOCUS_RADIUS;
+      if (isOwn || isWatchedAgent) points.push(...displayStep.points);
     }
 
     return points;
-  }, [displayMap.graph.nodes, displayStep, focusSeatId, seats]);
+  }, [displayMap.graph.nodes, displayStep, focusSeatId, followAgentSteps, seats]);
 
   // Hovering a legal destination previews its onward lines without moving there.
   const cardStation = selectedStation ?? hoveredStation;
@@ -459,7 +465,7 @@ export function MapStage({
   const freeCursor = camera.viewMode === 'map' || dragging;
 
   return (
-    <section className="proto-stage">
+    <section className="proto-stage" data-viewbox={viewBox}>
       <div
         ref={frameRef}
         className={`map-frame skin-${skin}${freeCursor ? ' is-free' : ''}${dragging ? ' is-dragging' : ''}`}

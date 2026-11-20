@@ -3099,3 +3099,15 @@ body {
   font-weight: 700;
   opacity: 1;
 }
+
+/* Fugitive ticket chip on the turn row (batch-05, D10 refined). */
+.fugitive-mode {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.9;
+  white-space: nowrap;
+}

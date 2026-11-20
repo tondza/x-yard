@@ -170,17 +170,24 @@ export function useMapCamera({ bounds, stage, focusPoints, playPlate = null }: M
   // Follow every new focus — the Fugitive after a move, the active Agent during
   // its reveal. The first measured frame snaps; later changes ease.
   const signature = focusSignature(focusPoints);
+  // focusPoints is rebuilt on every render (and playTarget is a fresh object),
+  // so following playTarget's identity would re-frame on unrelated renders —
+  // notably every bot arrival. Follow the value signature instead.
+  const playTargetRef = useRef(playTarget);
+  useEffect(() => {
+    playTargetRef.current = playTarget;
+  });
   useEffect(() => {
     if (viewMode !== 'play' || stage.width <= 0 || stage.height <= 0) return;
     if (!initializedRef.current) {
-      commit(playTarget);
+      commit(playTargetRef.current);
       initializedRef.current = true;
       return;
     }
-    animateTo(playTarget);
+    animateTo(playTargetRef.current);
     // `signature` stands in for focusPoints, which is a fresh array each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, signature, stage.width, stage.height, followZoom, playTarget, commit, animateTo]);
+  }, [viewMode, signature, stage.width, stage.height, followZoom, commit, animateTo]);
 
   // A resize in free view must not leave the camera outside the city.
   useEffect(() => {
