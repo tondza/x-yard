@@ -2716,3 +2716,52 @@ freeze the game clock); following every mover (the distraction the director
 reported); keeping the log as per-move rows with mode text (replaced by
 animation).
 
+## 2026-11-20 — Replay oracle batch started (branch + brief)
+
+**The decision.** Director approved iteration 6 of the turn-machine plan:
+`hashState` + `replay`, the instrumentation that proves an event log rebuilds
+the exact Yard. Motivation: timed windows make live arrival order depend on
+human timing (so bug reports need replay), and the future authoritative server
+needs reconnect from `lastEventSeq`. No rules, numbers or UI change; visual
+updates stay in the separate visual-updates story.
+
+**Scope.** Branch `batch-06-turn-machine-replay`, brief
+[`docs/briefs/batch-06-turn-machine-replay.md`](docs/briefs/batch-06-turn-machine-replay.md).
+Deliverables: canonical digest, pure `replay(init, events)`, golden vectors,
+a 1,000-seeded-Yard equality soak, and the architecture guard upgrade. The
+scope lock includes every living doc with a current test-count claim because
+new suites change the totals. Director asked for confirmation between
+development steps; implementation starts after the design checkpoint.
+
+## 2026-11-20 — batch-06 implemented: replay oracle
+
+**The request.** Director approved iteration 6 and asked for step-by-step
+checkpoints. Both checkpoint questions (digest format, next step) timed out, so
+the documented reversible defaults were used and stated: 32-bit FNV-1a hex over
+canonical sorted-key JSON, and hash-first implementation order.
+
+**What changed.** `state/replay.ts` adds `canonicalStringify`, `hashState` and
+`replay(init, events)`. The digest is verified against the published FNV-1a
+vectors for "hello" and the empty string; the standard line Yard pins a
+golden `8878416f`. `replay` folds events through `applyEvent` in array order,
+never sorts, restamps seq/turn from state, and throws with the event index on a
+bad log. `state/replay.test.ts` adds 11 tests: canonical ordering/escaping and
+non-state rejection, golden vector, change sensitivity, JSON round-trip,
+insertion-order independence, empty-log identity and input immutability,
+timeout-event replay, a 1,000-seeded-Yard hash-equality soak, same-window order
+sensitivity, and invalid-log diagnosis. `architecture.test.ts` now guards the
+hash of JSON round-trips (deep equality kept as baseline); both barrels export
+the new functions. Living-doc count claims updated to 15 files / 217 tests.
+
+**Verified.** `pnpm --filter @x-yard/game-core typecheck` green; game-core suite
+14 files / 199 tests in ~2 s, including the 1,000-Yard soak (the replay file
+alone ran in ~1.3 s). Full recursive gate and doc checker run as recorded in
+the completion report. No rules, numbers, events or UI changed; `game-core`
+keeps zero dependencies.
+
+**Rejected alternatives.** A cryptographic hash (unnecessary cost — this is an
+equality oracle, not authentication); hashing raw `JSON.stringify` (key order
+would make the digest unstable); re-sorting events by `seq` (forbidden by 0012
+— arrival order is a rule); skipping the deep-equality baseline in the
+architecture guard (it still proves JSON safety, not just hash stability).
+

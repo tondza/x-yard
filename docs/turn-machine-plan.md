@@ -127,6 +127,11 @@ session estimates, not commitments.
 | 8 | `batch-08-server-yards` | **Authoritative server** (the Online PoC epic): Yard rooms, the real window timer (`PROVISIONAL_` 30 s), timeouts → `CommandTimedOut` via `chooseAutoMove`, per-viewer projected broadcasts, seat join + bot takeover, reconnect from `lastEventSeq` via replay. | `fastify.inject()` + in-process Socket.io integration suite green; a 5-seat networked Yard plays to result; reconnect resumes with no duplicated/missing events; booted-server route exercise per AGENTS.md. |
 | 9 | `batch-09-full-yard` | **The 20-seat Yard.** 4 Fugitives + 16 Agents soak; multi-Fugitive separation (D5) and the ticket economy at scale (Q1) put to the director with measured evidence; countdown / "waiting for others" UI states (feeds the HUD + Mobile epics). | A seeded 20-seat Yard terminates correctly headless and over the server; balance evidence written up for the director; `PrototypeState` retired to `archive/` with `WHY_SUPERSEDED.md` once the adapter has parity. |
 
+Iteration 6 was implemented on `batch-06-turn-machine-replay` (2026-11-20):
+`hashState` is a 32-bit FNV-1a digest of a canonical sorted-key JSON form — an
+engineering choice for a compact fingerprint, not a design ruling or a new
+game number. Golden vectors pin the format; replay never re-sorts events.
+
 Dependency order is 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9, but 7 may start right
 after 1 (it only needs the state shape), and **3 is the first iteration the
 director can play** — brought forward from the original ordering so feedback

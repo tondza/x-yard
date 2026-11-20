@@ -34,6 +34,7 @@ export {
   legalMovesForSeat,
   submitCommand,
 } from './engine';
+export { canonicalStringify, hashState, replay } from './replay';
 export { chooseAutoMove, chooseBotCommand } from './bots';
 export { advanceBots, runBotYard } from './driver';
 export type { WindowStatus } from './timing';

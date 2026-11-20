@@ -99,8 +99,10 @@ the real-engine dev toggle, [`brief`](batch-03-turn-machine-prototype.md);
 director playtest pending) and batch-04 (timed turn windows + turn HUD,
 [`brief`](batch-04-turn-windows-hud.md); D8/D9/D10 ruled, playtest pending).
 and batch-05 (turn log refinement, arrival animation + camera policy,
-[`brief`](batch-05-turn-log-motion.md); D10 refined, D12/D13). Next: replay
-oracle. Decision
+[`brief`](batch-05-turn-log-motion.md); D10 refined, D12/D13). Next: batch-06,
+replay oracle — implemented on `batch-06-turn-machine-replay`
+([`brief`](batch-06-turn-machine-replay.md)), full gate verified, landing
+pending. Decision
 [0033](../decisions/0033-concurrent-engine-prototype-first.md): concurrent
 core from day one, prototype as first consumer. Iterations 7–8 of the plan
 pull the *Secret projection* and *Online play prototype* epics into this

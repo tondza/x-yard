@@ -138,6 +138,7 @@ export type {
 export {
   advanceBots,
   applyEvent,
+  canonicalStringify,
   chooseAutoMove,
   chooseBotCommand,
   createYard,
@@ -146,6 +147,8 @@ export {
   PROVISIONAL_YARD_AGENT_TICKETS,
   PROVISIONAL_YARD_FUGITIVE_FOOT_STEPS,
   PROVISIONAL_YARD_FUGITIVE_TICKETS,
+  hashState,
+  replay,
   runBotYard,
   submitCommand,
 } from './state';

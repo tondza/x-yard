@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { act, lineYard, playTurn } from './state/fixtures';
+import { hashState } from './state';
 
 const SRC_DIR = fileURLToPath(new URL('.', import.meta.url));
 const PACKAGE_DIR = join(SRC_DIR, '..');
@@ -130,20 +131,21 @@ describe('game-core determinism: no banned nondeterminism sources', () => {
   });
 });
 
-describe('GameState is JSON-serializable (AGENT_RULES.md §6)', () => {
+describe('GameState has a stable canonical fingerprint (AGENT_RULES.md §6)', () => {
   /**
-   * The real serialization oracle, replacing the "still owed" placeholder:
-   * representative states — initial, mid-window, between turns, captured,
-   * finished — must deep-equal their JSON round-trip. `undefined` is banned
-   * from state precisely so this holds and `hashState` (batch-03) is
-   * unambiguous.
+   * The replay-era guard: representative states — initial, mid-window,
+   * between turns, captured, finished — must hash identically after a JSON
+   * round-trip. The deep equality stays as the baseline JSON-safety check;
+   * the hash assertion is what proves canonicalization is sound on real
+   * states rather than only on the fingerprint's own fixtures. `undefined` is
+   * banned from state precisely so both properties hold.
    *
    * Note what is deliberately NOT asserted: `Map`/`Set` are used freely in
    * `graph.ts` and `state/rules.ts` for transient local computation
    * (adjacency, seen-sets). That is allowed and correct — the ban is on
    * state, not on working memory.
    */
-  it('survives JSON.parse(JSON.stringify(state)) at every stage of a Yard', () => {
+  it('keeps its hash through JSON.parse(JSON.stringify(state)) at every stage of a Yard', () => {
     const initial = lineYard();
     const midWindow = act(initial, 'agent-1', { mode: 'taxi', to: 'n3' });
     const betweenTurns = playTurn(initial);
@@ -156,7 +158,9 @@ describe('GameState is JSON-serializable (AGENT_RULES.md §6)', () => {
     expect(captured.outcome?.result).toBe('agents-win');
     expect(finished.outcome?.result).toBe('fugitives-extracted');
     for (const state of [initial, midWindow, betweenTurns, captured, finished]) {
-      expect(JSON.parse(JSON.stringify(state))).toEqual(state);
+      const roundTripped = JSON.parse(JSON.stringify(state)) as typeof state;
+      expect(hashState(roundTripped)).toBe(hashState(state));
+      expect(roundTripped).toEqual(state);
     }
   });
 });
