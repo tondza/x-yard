@@ -191,6 +191,14 @@ They must be settled before the server ships.
   public log shows per-turn summary rows (turn number, faction identity, reveal marker) plus
   a reveal tracker (turns since last / until next); per-move detail stays available behind a
   small expand control. The legacy log is untouched.
+  **Refined by playtest (2026-11-19, iteration 5):** the Fugitive's ticket mode sits on the
+  turn row itself, always visible; a held turn shows nothing; agent transport modes are
+  removed from the log (no deduction value); expanded detail keeps reveals/result only.
+- **R28 — Movement presentation (D12, plan iteration 5).** **RULED 2026-11-19 (playtest):**
+  movement is conveyed by animated route paths — the mover's token travels its route with a
+  naming banner, the position commits when the animation lands, and the trail stays for the
+  turn. Presentation-only: a queue serializes overlapping arrivals; engine state, windows and
+  countdowns are unaffected. The hidden bot Fugitive in Agent Practice animates nothing.
 
 Answers should be applied by editing the brief above and striking the matching
 entry here.

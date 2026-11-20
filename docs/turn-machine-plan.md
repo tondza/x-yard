@@ -37,7 +37,13 @@ Iteration 4 landed on `batch-04-turn-windows-hud`: the timed driver, seeded
 bot arrivals, the turn strip / reveal tracker / summary log, and the
 window-seconds setup control; 24/24 browser checks passed (D8/D9/D10 as
 ruled). The director playtest of the window feel — and the D1 turn-order
-verdict — is pending. Next: iteration 5, the replay oracle.
+verdict — is pending.
+**Iteration 5 inserted 2026-11-19 from the director's first playtest
+feedback:** the turn log shows the Fugitive's ticket mode on every turn row
+(nothing on hold turns), agent transport modes are removed from the log, and
+movement is conveyed by **animated route paths** (the deferred arrival
+animation, promoted). The replay oracle and everything after shift one
+number down.
 
 **The goal.** Replace `PrototypeState` with the real `GameState`: a pure,
 deterministic, JSON-serializable, event-sourced state machine in
@@ -113,12 +119,13 @@ session estimates, not commitments.
 | 2 | `batch-02-turn-machine-bots` | **Bots + soak.** Prototype Agent/Fugitive policies ported to pure `chooseCommand` over public information only, through the real command path. Seeded fuzz/soak Yards (bounded, < 1 min). | Invariants hold over seeded runs: no negative tickets, every Yard terminates, one log row per living Fugitive per turn incl. capture turn, no illegal move applied. Arrival-order sensitivity test: re-ordering two same-window moves changes the outcome (proves order is contract). |
 | 3 | `batch-03-turn-machine-prototype` | **Prototype adapter.** A local driver in `apps/web` runs the real engine for the 1+4 table (Fugitive run and Agent Practice): bots submit at window open in seeded order, the human acts inside the window, windows close early. Presentation animates moves **as they arrive** (0015's camera/trace work becomes arrival animation; the post-hoc sequential reveal retires). Setup screen maps to engine setup, including the window-order switch (D1). Legacy `PrototypeState` path stays behind a dev toggle until parity. | Existing demo interaction checks pass on the engine-driven path at 1440×900 and 390×844; the same seed + command sequence produces an identical Yard; director playtest sign-off, including both window orders. **Smuggling jobs stay on the legacy path** until the Missions epic gives them a rules home (D6). |
 | 4 | `batch-04-turn-windows-hud` | **Timed windows & the turn HUD (director request, 2026-11-19).** The local driver runs a real window clock (engine stays clock-free): a configurable window timer (default 30 s, `PROVISIONAL_`), bots submitting at **seeded random arrival delays** within the window (pure helper in `game-core`, reproducible from the yard seed), expiry → `CommandTimedOut` through the existing command path, early close preserved. HUD: a turn strip showing turn number, window faction (agent blue / fugitive red), countdown, acted count ("4/10 moved"), and turn properties (REVEAL badge on appearance turns); a reveal tracker ("last reveal T5 · 2 ago — next T10 · in 3"); the public log becomes **per-turn summary rows** (turn nr, faction identity, reveal marker) with the per-move detail secondary (D10). Setup gains the window-seconds control and the bot-window pace choice (D9). | A Yard plays with visible countdowns; bot arrivals are spread within the window and identical for the same seed; expiry auto-moves the pending seat; the HUD strip and turn log match the engine state at every step; browser checks at 1440×900 + 390×844; legacy path untouched. |
-| 5 | `batch-05-turn-machine-replay` | **`hashState` + `replay`** (pulls the Replay epic forward — the server needs it for reconnect). Canonical sorted-key stringify; `replay(init, events)`. | `hashState(replay(init, log)) === hashState(live)` over 1,000 seeded Yards (bounded run); golden vectors for the hash; architecture guard fully replaced. |
-| 6 | `batch-06-project-state` | **`projectState`** (the Secret projection epic): per viewer **and per Fugitive**. The security gate — until it lands no server may send state. | Projection tests: a serialized Agent view contains no unrevealed Fugitive position, inventory or `rngState`; Fugitive views contain only what D4 settles; hostile-input rejection is value-based. |
-| 7 | `batch-07-server-yards` | **Authoritative server** (the Online PoC epic): Yard rooms, the real window timer (`PROVISIONAL_` 30 s), timeouts → `CommandTimedOut` via `chooseAutoMove`, per-viewer projected broadcasts, seat join + bot takeover, reconnect from `lastEventSeq` via replay. | `fastify.inject()` + in-process Socket.io integration suite green; a 5-seat networked Yard plays to result; reconnect resumes with no duplicated/missing events; booted-server route exercise per AGENTS.md. |
-| 8 | `batch-08-full-yard` | **The 20-seat Yard.** 4 Fugitives + 16 Agents soak; multi-Fugitive separation (D5) and the ticket economy at scale (Q1) put to the director with measured evidence; countdown / "waiting for others" UI states (feeds the HUD + Mobile epics). | A seeded 20-seat Yard terminates correctly headless and over the server; balance evidence written up for the director; `PrototypeState` retired to `archive/` with `WHY_SUPERSEDED.md` once the adapter has parity. |
+| 5 | `batch-05-turn-log-motion` | **Turn log refinement + arrival animation (director playtest, 2026-11-19).** Turn rows carry the Fugitive's ticket mode always (nothing on hold); agent modes leave the log; expanded detail keeps reveals/result only. Arrivals animate: the mover's token travels its route (`AnimatedToken` reuse), a banner names the mover, the position commits when the animation lands, and the trail stays for the turn. A presentation queue serializes overlapping arrivals; the engine and countdown are unaffected (presentation only). | Browser checks: mode chip visible after a Fugitive move, absent on hold; no agent modes in the log; tokens animate on bot arrivals and the human move; positions/trails correct after the queue drains; restart clears cleanly; legacy untouched. |
+| 6 | `batch-06-turn-machine-replay` | **`hashState` + `replay`** (pulls the Replay epic forward — the server needs it for reconnect). Canonical sorted-key stringify; `replay(init, events)`. | `hashState(replay(init, log)) === hashState(live)` over 1,000 seeded Yards (bounded run); golden vectors for the hash; architecture guard fully replaced. |
+| 7 | `batch-07-project-state` | **`projectState`** (the Secret projection epic): per viewer **and per Fugitive**. The security gate — until it lands no server may send state. | Projection tests: a serialized Agent view contains no unrevealed Fugitive position, inventory or `rngState`; Fugitive views contain only what D4 settles; hostile-input rejection is value-based. |
+| 8 | `batch-08-server-yards` | **Authoritative server** (the Online PoC epic): Yard rooms, the real window timer (`PROVISIONAL_` 30 s), timeouts → `CommandTimedOut` via `chooseAutoMove`, per-viewer projected broadcasts, seat join + bot takeover, reconnect from `lastEventSeq` via replay. | `fastify.inject()` + in-process Socket.io integration suite green; a 5-seat networked Yard plays to result; reconnect resumes with no duplicated/missing events; booted-server route exercise per AGENTS.md. |
+| 9 | `batch-09-full-yard` | **The 20-seat Yard.** 4 Fugitives + 16 Agents soak; multi-Fugitive separation (D5) and the ticket economy at scale (Q1) put to the director with measured evidence; countdown / "waiting for others" UI states (feeds the HUD + Mobile epics). | A seeded 20-seat Yard terminates correctly headless and over the server; balance evidence written up for the director; `PrototypeState` retired to `archive/` with `WHY_SUPERSEDED.md` once the adapter has parity. |
 
-Dependency order is 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8, but 6 may start right
+Dependency order is 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9, but 7 may start right
 after 1 (it only needs the state shape), and **3 is the first iteration the
 director can play** — brought forward from the original ordering so feedback
 arrives early (maintainer's pacing choice, 2026-11-19). Iteration 4 builds
@@ -132,7 +139,7 @@ drawn from a pure seeded function of (yard seed, turn, seat) — never
 acts in real time, so a *live* Yard's event order depends on when the human
 clicked; that is inherent to 0012 (arrival order changes outcomes). The
 contract stays: the recorded event log is authoritative, and replaying it
-reproduces the Yard exactly (iteration 5 formalizes this). The engine never
+reproduces the Yard exactly (iteration 6 formalizes this). The engine never
 learns what a second is.
 
 ## 3. Open design questions — defaults encoded, director confirms
@@ -152,8 +159,9 @@ AGENT_RULES §4. They must be settled before the server ships (iteration 6).
 | D7 | Early window close. | Close when every seat of the faction has acted; the timer is only the driver's upper bound. Required for the 5–10 min session target (0012). | 0012 requires early close, mechanics unspecified. |
 | D8 | Timer scope: 30 s **per faction window** (two per turn, 0012's wording) or 30 s **per whole turn**? | **RULED 2026-11-19 (director):** 30 s per faction window, configurable; the seconds value stays `PROVISIONAL_` because the director expects to tune it. | Confirms 0012's wording. |
 | D9 | Bot-only window pacing in the local demo. Real-time 30 s bot windows make a 16-turn Yard up to ~16 min. | **RULED 2026-11-19 (director):** no compression mode — the window ends early when every seat of the faction has moved (D7). Bot arrivals are seeded into the early part of the window (`PROVISIONAL_BOT_ARRIVAL_*_FRACTION`), so bot-only windows close naturally after a few seconds. | Director answer supersedes the compressed/full-pace proposal. |
-| D10 | Turn log detail. The director wants per-turn summary rows (turn nr, faction identity, reveal marker), not per-move rows; ticket modes remain the Agents' deduction surface in Agent Practice. | **RULED 2026-11-19 (director):** summary rows primary; per-move detail behind a small expand control, not deleted. Engine path only; legacy log untouched. | Director answer. |
+| D10 | Turn log detail. The director wants per-turn summary rows (turn nr, faction identity, reveal marker), not per-move rows; ticket modes remain the Agents' deduction surface in Agent Practice. | **RULED 2026-11-19 (director):** summary rows primary; per-move detail behind a small expand control. **Refined by playtest the same day:** the Fugitive's ticket mode sits on the turn row itself, always visible (nothing on hold turns); agent modes are removed from the log entirely; expanded detail keeps reveals/result. Engine path only; legacy log untouched. | Director answer + playtest refinement. |
 | D11 | Timeout UX. What the player sees as their window expires. | Countdown pulses in the final seconds; expiry auto-moves the seat via the faction policy (R20) and the log/strip shows it was an auto-move. | R20 default; presentation unruled. |
+| D12 | How movement is conveyed. The director wants animated movement paths ("who moved where") rather than agent log detail. | **RULED 2026-11-19 (playtest):** arrivals animate the mover's token along its route with a naming banner; positions commit on landing; trails persist for the turn. Presentation-only queue; engine state and timers unaffected. The hidden bot Fugitive (Agent Practice) still animates nothing. | Director playtest request; promotes the deferred arrival animation. |
 
 ## 4. Invariants every iteration must keep
 
@@ -184,6 +192,6 @@ AGENT_RULES §4. They must be settled before the server ships (iteration 6).
   play**: arrival order now depends on real human timing. Replay-from-log
   (iteration 5) is the contract that keeps bug reports reproducible; the
   seeded bot delays keep bot behaviour itself reproducible.
-- **Two engines drift** if `PrototypeState` lives too long. Iteration 8
+- **Two engines drift** if `PrototypeState` lives too long. Iteration 9
   retires it to `archive/` with a `WHY_SUPERSEDED.md`; until then the
   adapter, not a fork, is the only consumer of new rules work.
