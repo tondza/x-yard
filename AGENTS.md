@@ -107,6 +107,21 @@ how the wire drifts from the rules.
   workspace.
 - **Respect the file policy** reported in the runtime context. Do not route
   around a denial by another mechanism; if a task needs wider access, say so.
+- **`localhost` URLs are not reachable from the director's browser.** This is a
+  GitHub Codespace: share `https://<CODESPACE_NAME>-<port>.app.github.dev/`
+  instead (read `CODESPACE_NAME`, never hard-code it). Ports: 5173 Vite, 3001
+  Fastify, 3080 DSH GUI. See [`docs/lessons.md`](docs/lessons.md) L13.
+
+## Running locally
+
+```bash
+pnpm dev                              # both apps in parallel (root script)
+pnpm --filter @x-yard/server dev      # Fastify + Socket.io on :3001 (PORT env overrides)
+pnpm --filter @x-yard/web dev         # Vite on :5173; proxies /api/* to :3001
+```
+
+Node ≥20.19.0 and pnpm 12.3.4 are pinned (`engines`, `packageManager`); CI runs
+Node 22. Workspaces are consumed as TypeScript source — no build step before dev.
 
 ## Verification before declaring any task complete
 
@@ -117,6 +132,11 @@ pnpm test           # every workspace: vitest run
 pnpm build          # where a build script exists
 pnpm check:docs     # markdown links resolve; documented counts match reality
 ```
+
+`pnpm verify` is a shortcut for install/typecheck/check:docs/build — it does
+**not** run tests, so it is not the completion gate; the list above is.
+`check:docs` reads test counts from the generated `.vitest-report.json`
+(written by `pnpm test:report`) — never hand-edit that file.
 
 When touching the server, additionally boot it and exercise a route:
 
