@@ -255,23 +255,30 @@ const FIXTURES: readonly { file: string; seed: number; options: MapOptions }[] =
 ];
 
 describe('committed map fixtures', () => {
-  it('regenerate exactly from their stored seed and node count', () => {
-    mkdirSync(MAPS_DIR, { recursive: true });
+  // Regenerating the 576-station fixture is legitimately slow; the default
+  // 5 s cap is tighter than the generator needs on Node 22 (CI). The exact
+  // equality assertion is unchanged.
+  it(
+    'regenerate exactly from their stored seed and node count',
+    { timeout: 30_000 },
+    () => {
+      mkdirSync(MAPS_DIR, { recursive: true });
 
-    for (const fixture of FIXTURES) {
-      const path = join(MAPS_DIR, fixture.file);
-      const generated = generateMap(fixture.seed, fixture.options);
+      for (const fixture of FIXTURES) {
+        const path = join(MAPS_DIR, fixture.file);
+        const generated = generateMap(fixture.seed, fixture.options);
 
-      if (process.env.WRITE_MAPS === '1') {
-        writeFileSync(path, `${JSON.stringify(generated, null, 2)}\n`, 'utf8');
+        if (process.env.WRITE_MAPS === '1') {
+          writeFileSync(path, `${JSON.stringify(generated, null, 2)}\n`, 'utf8');
+        }
+
+        if (!existsSync(path)) {
+          throw new Error(`missing fixture ${fixture.file}; run WRITE_MAPS=1 pnpm --filter @x-yard/map-generator test`);
+        }
+
+        const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+        expect(parsed).toEqual(generated);
       }
-
-      if (!existsSync(path)) {
-        throw new Error(`missing fixture ${fixture.file}; run WRITE_MAPS=1 pnpm --filter @x-yard/map-generator test`);
-      }
-
-      const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
-      expect(parsed).toEqual(generated);
-    }
-  });
+    },
+  );
 });
