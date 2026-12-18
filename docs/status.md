@@ -148,7 +148,7 @@ clock tower, the theatre's 3D THEATRE marquee, and the gasworks' closed sawtooth
 end wall and roof-seated flue. The old prism renderers, dead helpers and their
 `PROVISIONAL_*` specs were deleted; Board and Vintage share the geometry and
 differ only by theme tokens. Basic/Iron/Night are unchanged. Live close-ups:
-[`design/moodboard/stylebook/port-review-gallery.png`](../design/moodboard/stylebook/port-review-gallery.png).
+`design/moodboard/stylebook/port-review-gallery.png`.
 Director review of the live game is pending; card 14 (human-figure tokens) and
 compound footprints are separate steps.
 

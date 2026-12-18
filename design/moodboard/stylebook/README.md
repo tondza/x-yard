@@ -29,13 +29,13 @@ each** (no A/B), and player tokens become **human-figure 3D pawns**.
 - Cards 6–13 (Old Square, Church, Gardens, Infirmary, Museum, University,
   Theatre, Gasworks): new single studies in the approved style — react to these.
   **2026-12-12:** cards 9–13 got a painter-order + 3D pass (see
-  [`study9-13-before-after.png`](study9-13-before-after.png)); the `Current`
+  `study9-13-before-after.png`); the `Current`
   panels are still the honest before state. A feedback round then fixed
   the gasworks sawtooth side, the theatre marquee sign and the museum dome
-  seat ([`study-feedback-before-after.png`](study-feedback-before-after.png)).
+  seat (`study-feedback-before-after.png`).
   **2026-12-12:** the director approved all study versions and cards 8–13
   were ported into `landmarkArt.ts` / `CanvasCity.tsx`; live close-ups are in
-  [`port-review-gallery.png`](port-review-gallery.png). The `Current` panels
+  `port-review-gallery.png`. The `Current` panels
   are still the honest before state for the stylebook comparison.
 - Card 14 (Player Tokens): human-figure pawns (Fugitive coat + fedora, Agent
   uniform + peaked cap) on the coloured base ring — react to this.
