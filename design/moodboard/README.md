@@ -21,6 +21,7 @@ Game design authority remains [`/GAME_VISION.md`](../../GAME_VISION.md).
 | 06 — Vintage Etching | [`round-06-vintage/`](round-06-vintage/) | **Current and applied.** Early-1900s sepia/ink isometric skin, paper HUD, coloured network; the default prototype skin. |
 | 07 — city visuals | applied in the prototype | House/roof variety, materials and landmark kinds (see `docs/briefs/round-07-city-visuals.md`). Not a moodboard round. |
 | 08 — Yard Board | [`round-08-board/`](round-08-board/) | **Applied as the default `board` skin (2026-11-12).** Re-draws the Cathedral Quarter with the board grammar of the original *Scotland Yard*: roof-first houses, paper streets, numbered discs with mode collars, keylined routes and landmark plaques. Vintage and Basic stay selectable. |
+| Stylebook | [`stylebook/`](stylebook/) | **Direction approved (2026-11-20, [decision 0034](../../docs/decisions/0034-landmark-architectural-style.md)).** Architectural landmark studies; Town Hall / Cathedral / Central Station keep both A and B variants for seeded random selection. Extending the style to the remaining landmark kinds and human-figure player tokens. House-template studies (steps 1.3–1.4) cover the live 96-board inventory; the step-1.4 audit is clean (197 study / 209 current checks, 0 failures) and the ridge=y dormer axis bug is fixed in the sheet and live renderer. Not production code. |
 
 ### Round 03 — why it looks so different
 

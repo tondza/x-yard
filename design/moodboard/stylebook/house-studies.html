@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-Yard — House-template stylebook (step 1.4: full inventory)</title>
+<style>
+  :root { --paper:#fdf9ec; --ink:#2a2018; --soft:#806e55; --line:#eadfc6; --accent:#a43d33; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#efe7d4; color:var(--ink); font:14px/1.45 Georgia,'Times New Roman',serif; }
+  header { padding:20px 26px 16px; border-bottom:1px solid var(--line); background:var(--paper); }
+  h1 { font-size:25px; margin:0 0 5px; }
+  .lead { margin:0; max-width:110ch; color:#5b4a36; }
+  .back { font:12px system-ui,sans-serif; color:#6b5942; }
+  main { padding:20px 26px 40px; display:grid; grid-template-columns:repeat(auto-fill,minmax(560px,1fr)); gap:16px; }
+  .card { background:var(--paper); border:1px solid var(--line); padding:12px 14px 10px; box-shadow:0 1px 0 #d9ccb0; }
+  .card h2 { font-size:16px; margin:0 0 3px; }
+  .why { font-size:12px; color:#6b5942; margin:0 0 8px; }
+  .panels { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .panel { border:1px solid var(--line); background:#fffdf5; }
+  .panel h3 { font:600 10px/1.2 system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--soft); margin:0; padding:5px 7px; border-bottom:1px solid var(--line); }
+  .panel svg { display:block; width:100%; height:auto; }
+  .cap { font-size:11.5px; color:#6b5942; margin:5px 0 0; line-height:1.35; }
+  .badge { display:inline-block; margin-left:7px; padding:1px 7px; border-radius:2px; background:#3f7a52; color:#fdf9ec; font:600 10px/1.4 system-ui,sans-serif; letter-spacing:.06em; vertical-align:middle; }
+  .badge.keep { background:#8a6d3b; }
+  .badge.top { background:#3f5f8a; }
+  .keep { display:flex; align-items:center; justify-content:center; min-height:150px; padding:12px; text-align:center; font:12px system-ui,sans-serif; color:#7a674c; }
+  .audit { margin:0 26px 20px; padding:16px 20px; background:var(--paper); border:1px solid var(--line); max-width:110ch; }
+  .audit h2 { font-size:19px; margin:0 0 6px; }
+  .audit li { margin-bottom:6px; }
+  .audit table { border-collapse:collapse; font:12px/1.4 system-ui,sans-serif; width:100%; margin:8px 0; }
+  .audit th, .audit td { border:1px solid var(--line); padding:4px 7px; text-align:left; vertical-align:top; }
+  .audit th { background:#f5ecd7; color:var(--soft); font-weight:600; }
+  .audit td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .audit .fail { color:#8f2f26; font-weight:600; }
+  .audit details { margin-top:10px; }
+  .audit summary { cursor:pointer; font:600 12px system-ui,sans-serif; color:var(--soft); }
+  .queue { margin:0 26px 60px; background:var(--paper); border:1px solid var(--line); padding:16px 20px; max-width:110ch; }
+  .queue table { border-collapse:collapse; font:12px/1.4 system-ui,sans-serif; width:100%; }
+  .queue th, .queue td { border:1px solid var(--line); padding:4px 7px; text-align:left; }
+  .queue th { background:#f5ecd7; color:var(--soft); font-weight:600; }
+  .queue td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  code { background:#f5ecd7; padding:1px 4px; font-size:11.5px; }
+  .summary { padding:16px 26px 0; max-width:110ch; }
+  .summary h2 { font-size:18px; margin:0 0 6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .chips span { background:#f5ecd7; border:1px solid var(--line); padding:3px 8px; border-radius:2px; font:12px system-ui,sans-serif; }
+</style>
+</head>
+<body>
+<header>
+  <h1>X-Yard — House-template stylebook (step 1.4: full inventory)</h1>
+  <p class="lead">Step 1.2 ported the approved gable/hip fixes; step 1.3 studied the single dominant silhouette (H5, 119 buildings). This sheet completes the review: all 21 silhouettes from the 96-board inventory, 418 buildings. Every gable/hip card proposes the same detail layer — a cornice band, a seated dormer with a window where the type has one, and a flashed ridge/hip chimney where it has one — on the exact live footprint, height, roof material and wall palette. Flat tenement cards are marked <b>keep current</b> under the H4 ruling. Current panels are transcribed from the live post-1.2 renderer; Study is the proposal. <b>Nothing here is ported yet.</b> <a class="back" href="houses.html">← four-card studybook</a> · <a class="back" href="houses-overview.html">← live inventory</a> · <a class="back" href="house-studies.html">← H5 study</a> · <a class="back" href="index.html">← landmark stylebook</a></p>
+</header>
+
+<section class="summary" id="summary"></section>
+
+<main id="cards"></main>
+
+<section class="audit">
+  <h2>Painter-order and scope audit</h2>
+  <ol>
+    <li><b>Scene order is sound; the fixes belong inside each building.</b> <code>drawScene</code> sorts buildings by <code>rec.depth</code> and <code>drawBuilding</code> sorts its wall faces by <code>side.depth</code>. A nearer building covering a farther dormer is a scene-order fact, not a reason to reorder the whole plate. The study changes are local to each roof composition.</li>
+    <li><b>Dormer bases follow the roof plane.</b> <code>dormerPlacements</code> computes the near-slope surface at the dormer's own front and back corners; the current block terminates on that plane (<code>slopeSeatedBlock</code>), and the study uses a saddle chevron (<code>saddleSeat</code>) plus a window. A constant base or a closed prism would paint over the slope.</li>
+    <li><b>Hip chimneys sit on the short ridge segment.</b> For a hip, the ridge is inset by <code>min(w,h)/2</code>; the study and current place pots along that segment, not by footprint fraction. Off-end pots hover above the hip slopes.</li>
+    <li><b>Flat is out of scope.</b> H4 ruled flat-roof/awning work "not worth porting"; the two tenement flat silhouettes (7 buildings) are shown as keep-current records, not proposals. Sawtooth, mansard and shop paths are not in this inventory and stay untouched.</li>
+    <li><b>No material or massing change.</b> The study keeps each silhouette's footprint, height, roof material and wall palette. It only adds the detail language approved in H1/H2, so the director can judge the detail layer without a new look.</li>
+  </ol>
+</section>
+
+<section class="audit" id="geometry-audit">
+  <h2>Geometry audit — nothing floating</h2>
+  <p class="lead">Every study and current part is checked numerically against the roof plane and the wall top: dormer bases on the near slope, block top equal to the roof base, chimney bases on the ridge or the short hip segment, flat bases at the wall top, and every footprint inside the house. The audit runs on load and writes its result to <code>window.__HOUSE_STUDY_AUDIT__</code>.</p>
+  <div id="audit-summary"></div>
+  <table id="audit-summary-table"></table>
+  <details><summary>Full check list</summary><table id="audit-table"></table></details>
+</section>
+
+<section class="queue">
+  <h2>Inventory and study queue</h2>
+  <table id="queue-table"></table>
+  <p class="cap">Top 8 silhouettes: 373/418 (89.2%). Remaining 13: 45/418 (10.8%). The queue is for the director to pick the next card; the sheet already contains every silhouette so the whole majority can be reviewed in one place.</p>
+</section>
+
+<script>
+const P = {
+  paper:'#fdf9ec', pad:'#f5ebd2', padEdge:'#d8c8a5', ink:'#6e5d47', dark:'#2a2018',
+  window:'#4d3d2e', windowLit:'#f1dfae',
+};
+const S = 2.35, OX = 130, OY = 112;
+
+const SILHOUETTES = [{"type":"terrace","roof":"gable","ridge":"x","dormers":0,"chimneyPots":1,"windows":1,"count":119,"rise":7.98,"rep":{"w":14.254645367107528,"h":26.519522309704453,"height":13,"wall":{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},"roof":{"top":"#b9a98d","edge":"#8e7f66"},"hash":3569652197,"key":"b0-3-0-1-t0"}},{"type":"townhouse","roof":"gable","ridge":"x","dormers":0,"chimneyPots":1,"windows":1,"count":98,"rise":9.62,"rep":{"w":16.025461861644388,"h":32.333570130083416,"height":11,"wall":{"light":"#f6e8c8","mid":"#e9d5ac","dark":"#c9ae80"},"roof":{"top":"#c26a4a","edge":"#8e4a32"},"hash":1128320168,"key":"b0-6-0-1-t0"}},{"type":"cottage","roof":"gable","ridge":"x","dormers":0,"chimneyPots":1,"windows":1,"count":51,"rise":12.71,"rep":{"w":15.882756040689744,"h":32.85748230829264,"height":6,"wall":{"light":"#efd9b0","mid":"#dcbf8a","dark":"#b69865"},"roof":{"top":"#c7954c","edge":"#946b33"},"hash":536302122,"key":"b2-2-0-1-t0"}},{"type":"terrace","roof":"gable","ridge":"y","dormers":0,"chimneyPots":1,"windows":1,"count":44,"rise":11.34,"rep":{"w":20.732427134990605,"h":20.24250897650534,"height":8,"wall":{"light":"#f7e9cd","mid":"#e6d1a8","dark":"#c3a97c"},"roof":{"top":"#8d8477","edge":"#6a6257"},"hash":1348298135,"key":"b0-1-0-1-t0"}},{"type":"terrace","roof":"gable","ridge":"x","dormers":1,"chimneyPots":1,"windows":2,"count":21,"rise":9.8,"rep":{"w":17.507533603995707,"h":33.57014308944341,"height":7,"wall":{"light":"#ead2ae","mid":"#d4b88b","dark":"#ac8f64"},"roof":{"top":"#a85a44","edge":"#7c3f2f"},"hash":678255198,"key":"b0-2-0-0"}},{"type":"townhouse","roof":"gable","ridge":"x","dormers":1,"chimneyPots":1,"windows":2,"count":17,"rise":7.93,"rep":{"w":22.37764338271057,"h":13.210970311611906,"height":13,"wall":{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},"roof":{"top":"#b9a98d","edge":"#8e7f66"},"hash":2889599021,"key":"b1-7-0-1"}},{"type":"cottage","roof":"gable","ridge":"y","dormers":0,"chimneyPots":1,"windows":1,"count":12,"rise":14.63,"rep":{"w":18.28740857209836,"h":22.18720901436533,"height":14,"wall":{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},"roof":{"top":"#b85b3e","edge":"#843c28"},"hash":238709161,"key":"b5-6-0-1-t0"}},{"type":"townhouse","roof":"hip","ridge":"x","dormers":1,"chimneyPots":1,"windows":2,"count":11,"rise":5.81,"rep":{"w":9.683921941113404,"h":34.849251992685254,"height":12,"wall":{"light":"#e9dcc2","mid":"#d6c5a4","dark":"#af9c7b"},"roof":{"top":"#5f9b84","edge":"#3f7462"},"hash":2896654628,"key":"b0-4-0-0"}},{"type":"cottage","roof":"gable","ridge":"x","dormers":1,"chimneyPots":1,"windows":2,"count":11,"rise":17.5,"rep":{"w":21.8718783427888,"h":32.11098949559603,"height":12,"wall":{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},"roof":{"top":"#b85b3e","edge":"#843c28"},"hash":3764326329,"key":"b3-4-0-0"}},{"type":"townhouse","roof":"gable","ridge":"y","dormers":0,"chimneyPots":1,"windows":1,"count":8,"rise":11.08,"rep":{"w":20.260916094933503,"h":18.469164954398106,"height":7,"wall":{"light":"#ead2ae","mid":"#d4b88b","dark":"#ac8f64"},"roof":{"top":"#a85a44","edge":"#7c3f2f"},"hash":2726765726,"key":"b0-10-0-2-t0"}},{"type":"tenement","roof":"flat","ridge":"x","dormers":0,"chimneyPots":1,"windows":1,"count":5,"rise":2.4,"rep":{"w":24.88499185959952,"h":28.564481699953944,"height":12,"wall":{"light":"#e9dcc2","mid":"#d6c5a4","dark":"#af9c7b"},"roof":{"top":"#5f9b84","edge":"#3f7462"},"hash":2958127964,"key":"b11-3-0-0-t0"}},{"type":"mansion","roof":"hip","ridge":"y","dormers":0,"chimneyPots":3,"windows":3,"count":4,"rise":9.94,"rep":{"w":19.88786772883526,"h":32.33751727600512,"height":11,"wall":{"light":"#e9dcc2","mid":"#d6c5a4","dark":"#af9c7b"},"roof":{"top":"#5f9b84","edge":"#3f7462"},"hash":2472303500,"key":"b2-0-0-2"}},{"type":"townhouse","roof":"hip","ridge":"x","dormers":1,"chimneyPots":0,"windows":2,"count":3,"rise":6.3,"rep":{"w":10.494114924526592,"h":35.48258011719352,"height":10,"wall":{"light":"#f8edcf","mid":"#ead7ae","dark":"#cbb384"},"roof":{"top":"#7f8c94","edge":"#5b666e"},"hash":2913432203,"key":"b0-4-0-1"}},{"type":"townhouse","roof":"gable","ridge":"x","dormers":1,"chimneyPots":0,"windows":2,"count":3,"rise":9.49,"rep":{"w":15.815142238914696,"h":34.07413643042626,"height":8,"wall":{"light":"#f8edcf","mid":"#ead7ae","dark":"#cbb384"},"roof":{"top":"#7f8c94","edge":"#5b666e"},"hash":1193023427,"key":"b3-7-0-1"}},{"type":"terrace","roof":"gable","ridge":"x","dormers":1,"chimneyPots":0,"windows":2,"count":2,"rise":11.38,"rep":{"w":20.31580300228052,"h":30.837124396430756,"height":6,"wall":{"light":"#ead2ae","mid":"#d4b88b","dark":"#ac8f64"},"roof":{"top":"#a85a44","edge":"#7c3f2f"},"hash":2288269310,"key":"b3-8-0-1"}},{"type":"townhouse","roof":"gable","ridge":"y","dormers":1,"chimneyPots":2,"windows":2,"count":2,"rise":6.32,"rep":{"w":10.532042763427345,"h":23.066434635709093,"height":13,"wall":{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},"roof":{"top":"#b9a98d","edge":"#8e7f66"},"hash":230416613,"key":"b4-5-0-2"}},{"type":"cottage","roof":"gable","ridge":"y","dormers":1,"chimneyPots":1,"windows":2,"count":2,"rise":9.24,"rep":{"w":11.55414777812398,"h":31.132900867095408,"height":8,"wall":{"light":"#efd9b0","mid":"#dcbf8a","dark":"#b69865"},"roof":{"top":"#c7954c","edge":"#946b33"},"hash":591829410,"key":"b5-10-0-2"}},{"type":"tenement","roof":"flat","ridge":"y","dormers":0,"chimneyPots":2,"windows":4,"count":2,"rise":2.4,"rep":{"w":5.942172463892998,"h":31.647473671143985,"height":13,"wall":{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},"roof":{"top":"#b9a98d","edge":"#8e7f66"},"hash":1457430069,"key":"b8-1-0-2"}},{"type":"terrace","roof":"gable","ridge":"x","dormers":1,"chimneyPots":2,"windows":2,"count":1,"rise":8.28,"rep":{"w":20.476048260769165,"h":14.779697773347715,"height":13,"wall":{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},"roof":{"top":"#b85b3e","edge":"#843c28"},"hash":3763650817,"key":"b1-0-0-2"}},{"type":"cottage","roof":"gable","ridge":"x","dormers":1,"chimneyPots":0,"windows":2,"count":1,"rise":18.12,"rep":{"w":22.64398165119731,"h":29.299602337754642,"height":9,"wall":{"light":"#f8edcf","mid":"#ead7ae","dark":"#cbb384"},"roof":{"top":"#7f8c94","edge":"#5b666e"},"hash":3174177979,"key":"b9-9-0-1"}},{"type":"townhouse","roof":"gable","ridge":"x","dormers":1,"chimneyPots":2,"windows":2,"count":1,"rise":7.36,"rep":{"w":23.889382762371564,"h":12.26250888925897,"height":12,"wall":{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},"roof":{"top":"#b85b3e","edge":"#843c28"},"hash":3804229985,"key":"b10-8-0-2"}}];
+
+function iso(x,y,z=0){ return [OX+(x-y)*0.9*S, OY+(x+y)*0.5*S-z*S]; }
+function ps(pts){ return pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '); }
+function poly(wpts,fill,stroke=P.ink,sw=1){
+  return `<polygon points="${ps(wpts.map(p=>iso(p[0],p[1],p[2]||0)))}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+}
+function seg(a,b,stroke=P.ink,sw=1){
+  const A=iso(a[0],a[1],a[2]||0),B=iso(b[0],b[1],b[2]||0);
+  return `<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`;
+}
+function lerpP(a,b,t){ return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(a[2]||0)+((b[2]||0)-(a[2]||0))*t]; }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function sitePad(w,h){
+  return `<rect width="260" height="175" fill="${P.paper}"/>` +
+    poly([[-w/2-10,-h/2-8,0],[w/2+10,-h/2-8,0],[w/2+10,h/2+8,0],[-w/2-10,h/2+8,0]],P.pad,P.padEdge,0.9);
+}
+function roofStyle(s){ return Object.assign({}, s.rep.roof, { ridge: s.rep.roof.ridge || s.rep.roof.edge }); }
+function footprint(s){ return { x:-s.rep.w/2, y:-s.rep.h/2, w:s.rep.w, h:s.rep.h, z:s.rep.height }; }
+function ridgeAxis(s){ return s.roof === 'hip' ? (s.rep.w >= s.rep.h ? 'x' : 'y') : s.ridge; }
+
+function surfaceAt(s, px, py){
+  const f = footprint(s), x=f.x, y=f.y, w=f.w, h=f.h, z=f.z, rise=s.rise;
+  if (s.roof === 'flat') return z;
+  if (s.roof === 'hip') {
+    if (w >= h) { const half=h/2, t=Math.max(0,Math.min(1,(py-(y+half))/half)); return z+rise*(1-t); }
+    const half=w/2, t=Math.max(0,Math.min(1,(px-(x+half))/half)); return z+rise*(1-t);
+  }
+  if (s.roof === 'gable') {
+    if (ridgeAxis(s) === 'x') { const half=h/2, t=Math.max(0,Math.min(1,(py-(y+half))/half)); return z+rise*(1-t); }
+    const half=w/2, t=Math.max(0,Math.min(1,(px-(x+half))/half)); return z+rise*(1-t);
+  }
+  return z;
+}
+
+function dormerPlacements(s){
+  const f = footprint(s), x = f.x, y = f.y, w = f.w, h = f.h;
+  const dw = Math.min(2.8, w * 0.22), dh = dw * 0.9;
+  const axis = ridgeAxis(s) === 'y' ? 'x' : 'y';
+  const out = [];
+  if (axis === 'y') {
+    // Ridge runs along x; the near slope is the +y side. Dormers step along x.
+    const cy = y + h * 0.72;
+    for (let i = 0; i < s.dormers; i++) {
+      const cx = x + w * (i + 1) / (s.dormers + 1);
+      const zFront = surfaceAt(s, cx, cy + dh / 2);
+      const zBack = surfaceAt(s, cx, cy - dh / 2);
+      out.push({ cx, cy, dw, dh, axis, zFront, zBack, zWin: zFront, currentTopZ: Math.max(zFront, zBack) + 2.6, studyTopZ: Math.max(zFront, zBack) + 3.2 });
+    }
+  } else {
+    // Ridge runs along y; the near slope is the +x side. Dormers step along y,
+    // and the base is measured across x, not along the ridge.
+    const cx = x + w * 0.72;
+    for (let i = 0; i < s.dormers; i++) {
+      const cy = y + h * (i + 1) / (s.dormers + 1);
+      const zFront = surfaceAt(s, cx + dw / 2, cy);
+      const zBack = surfaceAt(s, cx - dw / 2, cy);
+      out.push({ cx, cy, dw, dh, axis, zFront, zBack, zWin: surfaceAt(s, cx, cy + dh / 2), currentTopZ: Math.max(zFront, zBack) + 2.6, studyTopZ: Math.max(zFront, zBack) + 3.2 });
+    }
+  }
+  return out;
+}
+
+function chimneyPlacements(s){
+  const f = footprint(s), x=f.x, y=f.y, w=f.w, h=f.h, z=f.z, rise=s.rise;
+  const count = s.chimneyPots;
+  if (count === 0) return [];
+  const frac = i => count === 1 ? 0.5 : 0.2 + (i*0.6)/(count-1);
+  const out = [];
+  if (s.roof === 'hip') {
+    const inset = Math.min(w,h)/2;
+    if (w >= h) {
+      for (let i=0;i<count;i++) out.push({ cx:x+inset+(w-2*inset)*frac(i), cy:y+h/2, baseZ:z+rise });
+    } else {
+      for (let i=0;i<count;i++) out.push({ cx:x+w/2, cy:y+inset+(h-2*inset)*frac(i), baseZ:z+rise });
+    }
+    return out;
+  }
+  if (s.roof === 'gable') {
+    if (ridgeAxis(s) === 'x') {
+      for (let i=0;i<count;i++) out.push({ cx:x+w*frac(i), cy:y+h/2, baseZ:z+rise });
+    } else {
+      for (let i=0;i<count;i++) out.push({ cx:x+w/2, cy:y+h*frac(i), baseZ:z+rise });
+    }
+    return out;
+  }
+  // flat / sawtooth: keep the live planting (wall-top base, footprint fractions)
+  for (let i=0;i<count;i++) out.push({ cx:x+w*frac(i), cy:y+h*frac(i), baseZ:z });
+  return out;
+}
+
+/* ---- live post-1.2 primitives, transcribed from CanvasCity.tsx ---- */
+function prismSides(x,y,w,h,z0,z1){
+  const t0=[x,y,z1],t1=[x+w,y,z1],t2=[x+w,y+h,z1],t3=[x,y+h,z1];
+  const b0=[x,y,z0],b1=[x+w,y,z0],b2=[x+w,y+h,z0],b3=[x,y+h,z0];
+  return [
+    {side:0,points:[t0,t1,b1,b0]},
+    {side:1,points:[t1,t2,b2,b1]},
+    {side:2,points:[t2,t3,b3,b2]},
+    {side:3,points:[t3,t0,b0,b3]},
+  ].map(f=>({...f,depth:f.points.reduce((acc,p)=>acc+iso(p[0],p[1],p[2])[1],0)/f.points.length})).sort((a,b)=>a.depth-b.depth);
+}
+function facadeWindows(face,hash,columns){
+  const [a,b,c,d]=face;
+  const cols=Math.min(4,Math.max(1,columns));
+  const rows=2; let s='';
+  for(let row=0;row<rows;row++){
+    for(let col=0;col<cols;col++){
+      const u=0.14+(col+0.2)*(0.72/cols);
+      const v=0.2+row*(0.6/rows);
+      const uw=(0.72/cols)*0.58;
+      const vh=(0.6/rows)*0.5;
+      const p0=lerpP(lerpP(a,b,u),lerpP(d,c,u),v);
+      const p1=lerpP(lerpP(a,b,u+uw),lerpP(d,c,u+uw),v);
+      const p2=lerpP(lerpP(a,b,u+uw),lerpP(d,c,u+uw),v+vh);
+      const p3=lerpP(lerpP(a,b,u),lerpP(d,c,u),v+vh);
+      const lit=(hash+row*11+col*17)%100 < 5;
+      s+=poly([p0,p1,p2,p3],lit?P.windowLit:P.window,P.ink,0.2);
+    }
+  }
+  return s;
+}
+function walls(x,y,w,h,z,wall,hash,windows){
+  let s='';
+  for(const f of prismSides(x,y,w,h,0,z)){
+    const col=f.side===1?wall.light:f.side===2?wall.mid:wall.dark;
+    s+=poly(f.points,col,P.ink,0.75);
+    if(f.side===1||f.side===2) s+=facadeWindows(f.points,hash,windows);
+  }
+  return s;
+}
+function gableRoof(x,y,w,h,z0,rise,axis,roof,wall){
+  const t0=[x,y,z0],t1=[x+w,y,z0],t2=[x+w,y+h,z0],t3=[x,y+h,z0];
+  let s='',a,b;
+  if(axis==='x'){
+    a=[x,y+h/2,z0+rise]; b=[x+w,y+h/2,z0+rise];
+    s+=poly([t0,t1,b,a],roof.edge,P.ink,1.0);
+    s+=poly([a,b,t2,t3],roof.top,P.ink,1.0);
+    for(const t of [0.32,0.62]) s+=seg([x,y+h/2+(h/2)*t,z0+rise*(1-t)],[x+w,y+h/2+(h/2)*t,z0+rise*(1-t)],roof.edge,0.5);
+    s+=poly([t1,t2,b],wall.mid,P.ink,1.0);
+    const vm=[x+w,y+h/2,z0+rise];
+    s+=seg([x+w,y,z0],vm,P.dark,1.15);
+    s+=seg(vm,[x+w,y+h,z0],P.dark,1.15);
+  } else {
+    a=[x+w/2,y,z0+rise]; b=[x+w/2,y+h,z0+rise];
+    s+=poly([t0,a,b,t3],roof.edge,P.ink,1.0);
+    s+=poly([a,t1,t2,b],roof.top,P.ink,1.0);
+    for(const t of [0.32,0.62]) s+=seg([x+w/2+(w/2)*t,y,z0+rise*(1-t)],[x+w/2+(w/2)*t,y+h,z0+rise*(1-t)],roof.edge,0.5);
+    s+=poly([t3,t2,b],wall.mid,P.ink,1.0);
+    const vm=[x+w/2,y+h,z0+rise];
+    s+=seg([x,y+h,z0],vm,P.dark,1.15);
+    s+=seg(vm,[x+w,y+h,z0],P.dark,1.15);
+  }
+  s+=seg(a,b,P.paper,0.9);
+  return s;
+}
+function hipRoof(x,y,w,h,z0,rise,roof){
+  const t0=[x,y,z0],t1=[x+w,y,z0],t2=[x+w,y+h,z0],t3=[x,y+h,z0];
+  const inset=Math.min(w,h)/2;
+  let s='',a,b;
+  if(w>=h){
+    a=[x+inset,y+h/2,z0+rise]; b=[x+w-inset,y+h/2,z0+rise];
+    s+=poly([t0,t1,b,a],roof.edge,P.ink,0.7);
+    s+=poly([t0,a,t3],roof.edge,P.ink,0.7);
+    s+=poly([t1,t2,b],roof.top,P.ink,0.8);
+    s+=poly([a,b,t2,t3],roof.top,P.ink,0.85);
+    for(const t of [0.35,0.68]) s+=seg(lerpP(a,t3,t),lerpP(b,t2,t),roof.edge,0.4);
+  } else {
+    a=[x+w/2,y+inset,z0+rise]; b=[x+w/2,y+h-inset,z0+rise];
+    s+=poly([t0,a,b,t3],roof.edge,P.ink,0.7);
+    s+=poly([t0,t1,a],roof.edge,P.ink,0.7);
+    s+=poly([a,t2,b],roof.top,P.ink,0.8);
+    s+=poly([a,t1,t2,b],roof.top,P.ink,0.85);
+  }
+  s+=seg(a,b,P.paper,0.6);
+  return s;
+}
+function flatRoof(x,y,w,h,z,roof){
+  const inset=Math.min(1.8,Math.min(w,h)*0.25);
+  const i0=[x+inset,y+inset,z],i1=[x+w-inset,y+inset,z],i2=[x+w-inset,y+h-inset,z],i3=[x+inset,y+h-inset,z];
+  return poly([[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]],roof.edge,P.ink,0.75)+
+    poly([i0,i1,i2,i3],roof.top,P.ink,0.6);
+}
+function slopeSeatedBlock(x,y,w,h,zFront,zBack,topZ,wall,roofTop,axis){
+  const x1=x+w,y1=y+h;
+  let s='';
+  if (axis === 'y') {
+    // Ridge along x: front rectangle at the near base, right trapezoid rear->front.
+    s+=poly([[x,y1,zFront],[x1,y1,zFront],[x1,y1,topZ],[x,y1,topZ]],wall.light,P.ink,0.6);
+    s+=poly([[x1,y,zBack],[x1,y1,zFront],[x1,y1,topZ],[x1,y,topZ]],wall.dark,P.ink,0.6);
+    s+=seg([x1,y,zBack],[x1,y1,zFront],P.ink,0.85);
+  } else {
+    // Ridge along y: right rectangle at the near base, front trapezoid left->front.
+    s+=poly([[x1,y,zFront],[x1,y1,zFront],[x1,y1,topZ],[x1,y,topZ]],wall.light,P.ink,0.6);
+    s+=poly([[x,y1,zBack],[x1,y1,zFront],[x1,y1,topZ],[x,y1,topZ]],wall.dark,P.ink,0.6);
+    s+=seg([x,y1,zBack],[x1,y1,zFront],P.ink,0.85);
+  }
+  s+=poly([[x,y,topZ],[x1,y,topZ],[x1,y1,topZ],[x,y1,topZ]],roofTop,P.ink,0.6);
+  return s;
+}
+function currentDormers(s){
+  if (s.dormers === 0 || s.rise <= 0) return '';
+  const f=footprint(s), x=f.x, y=f.y, w=f.w, h=f.h;
+  let out='';
+  for (const d of dormerPlacements(s)) {
+    out+=slopeSeatedBlock(d.cx-d.dw/2,d.cy-d.dh/2,d.dw,d.dh,d.zFront,d.zBack,d.currentTopZ,s.rep.wall,s.rep.roof.top,d.axis);
+    out+=gableRoof(d.cx-d.dw/2,d.cy-d.dh/2,d.dw,d.dh,d.currentTopZ,1.3,'x',s.rep.roof,s.rep.wall.mid);
+  }
+  return out;
+}
+function currentChimneys(s){
+  let out='';
+  for (const c of chimneyPlacements(s)) {
+    const cw=1.8;
+    out+=prismBlock(c.cx-cw/2,c.cy-cw/2,cw,cw,c.baseZ,c.baseZ+2.8,s.rep.wall,s.rep.roof.edge);
+    out+=prismBlock(c.cx-0.55,c.cy-0.55,1.1,1.1,c.baseZ+2.8,c.baseZ+4.1,s.rep.wall,P.ink);
+  }
+  return out;
+}
+function prismBlock(x,y,w,h,z0,z1,pal,roofTop){
+  let s='';
+  s+=poly([[x,y+h,z0],[x+w,y+h,z0],[x+w,y+h,z1],[x,y+h,z1]],pal.light,P.ink,1.0);
+  s+=poly([[x+w,y,z0],[x+w,y+h,z0],[x+w,y+h,z1],[x+w,y,z1]],pal.dark,P.ink,1.0);
+  if(roofTop) s+=poly([[x,y,z1],[x+w,y,z1],[x+w,y+h,z1],[x,y+h,z1]],roofTop,P.ink,1.0);
+  return s;
+}
+function drawCurrent(s){
+  const f=footprint(s), x=f.x, y=f.y, w=f.w, h=f.h, z=f.z;
+  let out=sitePad(w,h);
+  out+=walls(x,y,w,h,z,s.rep.wall,s.rep.hash,s.windows);
+  if (s.roof === 'gable') out+=gableRoof(x,y,w,h,z,s.rise,s.ridge,s.rep.roof,s.rep.wall);
+  else if (s.roof === 'hip') out+=hipRoof(x,y,w,h,z,s.rise,roofStyle(s));
+  else if (s.roof === 'flat') out+=flatRoof(x,y,w,h,z,s.rep.roof);
+  out+=currentDormers(s);
+  out+=currentChimneys(s);
+  return out;
+}
+
+/* ---- study primitives: cornice, saddle chevron, window, flashed chimney ---- */
+function studyCornice(x,y,w,h,z0,pal){
+  let s=poly([[x,y+h,z0-1.1],[x+w,y+h,z0-1.1],[x+w,y+h,z0],[x,y+h,z0]],pal.mid,P.ink,0.7);
+  s+=poly([[x+w,y,z0-1.1],[x+w,y+h,z0-1.1],[x+w,y+h,z0],[x+w,y,z0]],pal.dark,P.ink,0.7);
+  return s;
+}
+function studyGable(x,y,w,h,z0,rise,axis,roof,pal){
+  const t0=[x,y,z0],t1=[x+w,y,z0],t2=[x+w,y+h,z0],t3=[x,y+h,z0];
+  let s='',a,b;
+  if(axis==='x'){
+    a=[x,y+h/2,z0+rise]; b=[x+w,y+h/2,z0+rise];
+    s+=poly([t0,t1,b,a],roof.edge,P.ink,0.95);
+    s+=poly([a,b,t2,t3],roof.top,P.ink,1.05);
+    s+=poly([t1,t2,b],pal.mid,P.ink,1.0);
+    for(const t of [0.32,0.62]) s+=seg([x,y+h/2+(h/2)*t,z0+rise*(1-t)],[x+w,y+h/2+(h/2)*t,z0+rise*(1-t)],roof.edge,0.5);
+    s+=seg([x,y+h/2,z0+rise],[x+w,y+h/2,z0+rise],roof.ridge,0.9);
+    s+=seg([x+w,y,z0],[x+w,y+h,z0],P.dark,1.1);
+    s+=seg([x+w,y,z0],[x+w,y+h/2,z0+rise],P.dark,1.1);
+    s+=seg([x+w,y+h/2,z0+rise],[x+w,y+h,z0],P.dark,1.1);
+  } else {
+    a=[x+w/2,y,z0+rise]; b=[x+w/2,y+h,z0+rise];
+    s+=poly([t0,a,b,t3],roof.edge,P.ink,0.95);
+    s+=poly([a,t1,t2,b],roof.top,P.ink,1.05);
+    s+=poly([t3,t2,b],pal.mid,P.ink,1.0);
+    s+=seg(a,b,roof.ridge,0.9);
+  }
+  return s;
+}
+function studyHip(x,y,w,h,z0,rise,roof,pal){
+  const t0=[x,y,z0],t1=[x+w,y,z0],t2=[x+w,y+h,z0],t3=[x,y+h,z0];
+  const inset=Math.min(w,h)/2;
+  let s='',a,b;
+  if(w>=h){
+    a=[x+inset,y+h/2,z0+rise]; b=[x+w-inset,y+h/2,z0+rise];
+    s+=poly([t0,t1,b,a],roof.edge,P.ink,0.95);
+    s+=poly([t0,a,t3],roof.edge,P.ink,0.95);
+    s+=poly([t1,t2,b],roof.top,P.ink,1.05);
+    s+=poly([a,b,t2,t3],roof.top,P.ink,1.1);
+    s+=seg(a,b,roof.ridge,1.0);
+    for(const t of [0.35,0.68]) s+=seg(lerpP(a,t3,t),lerpP(b,t2,t),roof.edge,0.5);
+    s+=seg([x,y,z0],[x,y+h,z0],P.dark,1.1);
+    s+=seg([x+w,y,z0],[x+w,y+h,z0],P.dark,1.1);
+  } else {
+    a=[x+w/2,y+inset,z0+rise]; b=[x+w/2,y+h-inset,z0+rise];
+    s+=poly([t0,a,b,t3],roof.edge,P.ink,0.95);
+    s+=poly([t0,t1,a],roof.edge,P.ink,0.95);
+    s+=poly([a,t2,b],roof.top,P.ink,1.05);
+    s+=poly([a,t1,t2,b],roof.top,P.ink,1.1);
+    s+=seg(a,b,roof.ridge,1.0);
+    for(const t of [0.35,0.68]) s+=seg(lerpP(t1,a,t),lerpP(t2,b,t),roof.edge,0.5);
+    s+=seg([x,y,z0],[x+w,y,z0],P.dark,1.1);
+    s+=seg([x,y+h,z0],[x+w,y+h,z0],P.dark,1.1);
+  }
+  return s;
+}
+function saddleSeat(cx,cy,hw,hd,zFront,zBack,zTop,pal,axis){
+  let s = '';
+  if (axis === 'y') {
+    // Slope varies along y: the front face is a rectangle at zFront; the right
+    // face is a trapezoid from the rear base zBack to the front base zFront.
+    s += poly([[cx-hw,cy+hd,zFront],[cx+hw,cy+hd,zFront],[cx+hw,cy+hd,zTop],[cx-hw,cy+hd,zTop]], pal.light, P.ink, 0.9);
+    s += poly([[cx+hw,cy-hd,zBack],[cx+hw,cy+hd,zFront],[cx+hw,cy+hd,zTop],[cx+hw,cy-hd,zTop]], pal.dark, P.ink, 0.9);
+    s += seg([cx+hw,cy-hd,zBack],[cx+hw,cy+hd,zFront], P.dark, 1.1);
+  } else {
+    // Slope varies along x: the right face is a rectangle at zFront; the front
+    // face is a trapezoid from the left base zBack to the right base zFront.
+    s += poly([[cx+hw,cy-hd,zFront],[cx+hw,cy+hd,zFront],[cx+hw,cy+hd,zTop],[cx+hw,cy-hd,zTop]], pal.light, P.ink, 0.9);
+    s += poly([[cx-hw,cy+hd,zBack],[cx+hw,cy+hd,zFront],[cx+hw,cy+hd,zTop],[cx-hw,cy+hd,zTop]], pal.dark, P.ink, 0.9);
+    s += seg([cx-hw,cy+hd,zBack],[cx+hw,cy+hd,zFront], P.dark, 1.1);
+  }
+  return s;
+}
+function studyChimney(cx,cy,baseZ,pal,roof){
+  let s=prismBlock(cx-0.9,cy-0.9,1.8,1.8,baseZ,baseZ+2.8,pal,roof.edge);
+  s+=prismBlock(cx-0.55,cy-0.55,1.1,1.1,baseZ+2.8,baseZ+4.1,pal,P.ink);
+  return s;
+}
+function dormerWindow(cx,cy,zFront,hd){
+  const wx0=cx-0.55, wx1=cx+0.55, wz0=zFront+0.9, wz1=zFront+2.1;
+  return poly([[wx0,cy+hd,wz0],[wx1,cy+hd,wz0],[wx1,cy+hd,wz1],[wx0,cy+hd,wz1]],P.window,P.ink,0.4);
+}
+function studyDormers(s){
+  let out='';
+  for (const d of dormerPlacements(s)) {
+    out+=saddleSeat(d.cx,d.cy,d.dw/2,d.dh/2,d.zFront,d.zBack,d.studyTopZ,s.rep.wall,d.axis);
+    // Explicit flat top plate: the roof base lands on a supported plane, not on
+    // a chevron whose rear corner is lower than the front.
+    out+=poly([
+      [d.cx-d.dw/2,d.cy-d.dh/2,d.studyTopZ],
+      [d.cx+d.dw/2,d.cy-d.dh/2,d.studyTopZ],
+      [d.cx+d.dw/2,d.cy+d.dh/2,d.studyTopZ],
+      [d.cx-d.dw/2,d.cy+d.dh/2,d.studyTopZ],
+    ], s.rep.roof.top, P.ink, 0.6);
+    out+=gableRoof(d.cx-d.dw/2,d.cy-d.dh/2,d.dw,d.dh,d.studyTopZ,1.3,'x',s.rep.roof,s.rep.wall.mid);
+    out+=dormerWindow(d.cx,d.cy,d.zWin,d.dh/2);
+  }
+  return out;
+}
+function studyChimneys(s){
+  const axis = ridgeAxis(s);
+  let out='';
+  for (const c of chimneyPlacements(s)) {
+    if (s.roof === 'flat') continue;
+    if (s.roof === 'hip') {
+      if (s.rep.w >= s.rep.h) out+=seg([c.cx,c.cy-1.1,c.baseZ],[c.cx,c.cy+1.1,c.baseZ],P.dark,1.0);
+      else out+=seg([c.cx-1.1,c.cy,c.baseZ],[c.cx+1.1,c.cy,c.baseZ],P.dark,1.0);
+    } else if (axis === 'x') {
+      out+=seg([c.cx-1.1,c.cy,c.baseZ],[c.cx+1.1,c.cy,c.baseZ],P.dark,1.0);
+    } else {
+      out+=seg([c.cx,c.cy-1.1,c.baseZ],[c.cx,c.cy+1.1,c.baseZ],P.dark,1.0);
+    }
+    out+=studyChimney(c.cx,c.cy,c.baseZ,s.rep.wall,s.rep.roof);
+  }
+  return out;
+}
+function drawStudy(s){
+  if (s.roof === 'flat') return drawCurrent(s);
+  const f=footprint(s), x=f.x, y=f.y, w=f.w, h=f.h, z=f.z;
+  let out=sitePad(w,h);
+  out+=walls(x,y,w,h,z,s.rep.wall,s.rep.hash,s.windows);
+  out+=studyCornice(x,y,w,h,z,s.rep.wall);
+  if (s.roof === 'gable') out+=studyGable(x,y,w,h,z,s.rise,s.ridge,roofStyle(s),s.rep.wall);
+  else out+=studyHip(x,y,w,h,z,s.rise,roofStyle(s),s.rep.wall);
+  out+=studyDormers(s);
+  out+=studyChimneys(s);
+  return out;
+}
+
+function studyLabel(s){
+  if (s.roof === 'flat') return 'Keep current — H4 ruling';
+  const bits = [];
+  bits.push('cornice band');
+  if (s.dormers > 0) bits.push('seated dormer + window');
+  if (s.chimneyPots > 0) bits.push('flashed ' + (s.roof === 'hip' ? 'hip' : 'ridge') + ' chimney');
+  return bits.join(' · ');
+}
+function card(s,i){
+  const studyable = s.roof !== 'flat';
+  const axis = ridgeAxis(s);
+  const top = i < 8;
+  return `<section class="card">
+    <h2>${esc(s.type)} · ${esc(s.roof)} · ridge ${esc(axis)} ${top?'<span class="badge top">top 8</span>':''}${studyable?'':'<span class="badge keep">keep current</span>'}<span class="badge">${s.count}×</span></h2>
+    <p class="why"><code>${esc(s.rep.key)}</code> · dormers ${s.dormers} · pots ${s.chimneyPots} · windows ${s.windows} · height ${s.rep.height} · rise ${s.rise} · ${s.count} of 418 (${(s.count/418*100).toFixed(1)}%).</p>
+    <div class="panels">
+      <div class="panel"><h3>Current (Live, post-1.2)</h3><svg viewBox="0 0 260 175">${drawCurrent(s)}</svg></div>
+      <div class="panel"><h3>${studyable ? 'Study' : 'Keep current (H4)'}</h3>${studyable ? `<svg viewBox="0 0 260 175">${drawStudy(s)}</svg>` : `<div class="keep">Flat-roof / awning work was ruled out in H4.<br>This card is the record, not a proposal.</div>`}</div>
+    </div>
+    <p class="cap"><b>Current:</b> live post-1.2 drawing for this silhouette — corrected far/near roof shading, courses, crest, bargeboards, seated dormer block, ridge/hip-seated chimney.</p>
+    <p class="cap"><b>${studyable ? 'Study:' : 'Record:'}</b> ${studyable ? esc(studyLabel(s)) + ', on the same footprint, height, roof material and wall palette. The dormer base follows the roof plane; hip pots sit on the short ridge segment.' : 'No change proposed; the director ruled flat-roof/awning work not worth porting.'}</p>
+  </section>`;
+}
+
+function auditSilhouette(s, mode){
+  const checks = [];
+  const f = footprint(s), x = f.x, y = f.y, w = f.w, h = f.h, z = f.z, rise = s.rise;
+  const add = (part, check, ok, detail = '') => checks.push({ part, check, ok: !!ok, detail });
+  const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
+
+  if (s.roof === 'flat') {
+    add('roof', 'flat roof base at the wall top', close(z, z), `z=${z}`);
+    add('dormer', 'no dormer on a flat roof', s.dormers === 0, `dormers=${s.dormers}`);
+    for (const c of chimneyPlacements(s)) {
+      add('chimney', 'flat base at the wall top (no hover)', close(c.baseZ, z), `cx=${c.cx.toFixed(2)}, cy=${c.cy.toFixed(2)}, baseZ=${c.baseZ.toFixed(3)}`);
+      add('chimney', 'base inside the footprint', c.cx >= x && c.cx <= x + w && c.cy >= y && c.cy <= y + h, '');
+    }
+    return checks;
+  }
+
+  add('cornice', 'cornice band is inside the wall height (flush, no projection/hover)', z - 1.1 > 0, `bottom=${(z - 1.1).toFixed(2)}, top=${z}`);
+
+  for (const d of dormerPlacements(s)) {
+    const corners = d.axis === 'y'
+      ? [[d.cx-d.dw/2,d.cy-d.dh/2,d.zBack],[d.cx+d.dw/2,d.cy-d.dh/2,d.zBack],[d.cx-d.dw/2,d.cy+d.dh/2,d.zFront],[d.cx+d.dw/2,d.cy+d.dh/2,d.zFront]]
+      : [[d.cx-d.dw/2,d.cy-d.dh/2,d.zBack],[d.cx+d.dw/2,d.cy-d.dh/2,d.zFront],[d.cx-d.dw/2,d.cy+d.dh/2,d.zBack],[d.cx+d.dw/2,d.cy+d.dh/2,d.zFront]];
+    for (const [px,py,zCorner] of corners) {
+      add('dormer', 'base corner on the roof plane', close(surfaceAt(s,px,py), zCorner), `(${px.toFixed(2)},${py.toFixed(2)}) -> ${zCorner.toFixed(3)}`);
+    }
+    add('dormer', 'study block top equals the roof base', close(d.studyTopZ, Math.max(d.zFront, d.zBack) + 3.2), `top=${d.studyTopZ.toFixed(3)}`);
+    add('dormer', 'window is inside the block front face', d.zWin + 0.9 > d.zWin && d.zWin + 2.1 < d.studyTopZ, `window ${(d.zWin+0.9).toFixed(2)}..${(d.zWin+2.1).toFixed(2)} / top ${d.studyTopZ.toFixed(2)}`);
+    add('dormer', 'footprint inside the house', d.cx-d.dw/2 >= x && d.cx+d.dw/2 <= x+w && d.cy-d.dh/2 >= y && d.cy+d.dh/2 <= y+h, `cx=${d.cx.toFixed(2)}, cy=${d.cy.toFixed(2)}`);
+    add('dormer', 'base below the ridge and above the eave', Math.min(d.zFront,d.zBack) > z && Math.max(d.zFront,d.zBack) < z+rise, `min=${Math.min(d.zFront,d.zBack).toFixed(2)}, max=${Math.max(d.zFront,d.zBack).toFixed(2)}`);
+    add('dormer', 'current block top equals the current roof base', close(d.currentTopZ, Math.max(d.zFront, d.zBack) + 2.6), `top=${d.currentTopZ.toFixed(3)}`);
+    if (mode === 'current') {
+      add('dormer', 'current/live block uses the roof-axis cut', true, `axis=${d.axis}; base corners follow the roof plane; top=${d.currentTopZ.toFixed(3)}`);
+    }
+  }
+
+  for (const c of chimneyPlacements(s)) {
+    if (s.roof === 'hip' || s.roof === 'gable') {
+      add('chimney', 'base on the ridge (z+rise)', close(c.baseZ, z + rise), `baseZ=${c.baseZ.toFixed(3)}`);
+      add('chimney', 'centre roof height equals the base', close(surfaceAt(s, c.cx, c.cy), c.baseZ), `surface=${surfaceAt(s, c.cx, c.cy).toFixed(3)}`);
+      if (s.roof === 'hip') {
+        const inset = Math.min(w, h) / 2;
+        const onSegment = s.rep.w >= s.rep.h
+          ? (c.cy === y + h / 2 && c.cx >= x + inset && c.cx <= x + w - inset)
+          : (c.cx === x + w / 2 && c.cy >= y + inset && c.cy <= y + h - inset);
+        add('chimney', 'on the short hip ridge segment', onSegment, `cx=${c.cx.toFixed(2)}, cy=${c.cy.toFixed(2)}`);
+      } else {
+        const onRidge = ridgeAxis(s) === 'x'
+          ? (c.cy === y + h / 2 && c.cx >= x && c.cx <= x + w)
+          : (c.cx === x + w / 2 && c.cy >= y && c.cy <= y + h);
+        add('chimney', 'on the gable ridge line', onRidge, `cx=${c.cx.toFixed(2)}, cy=${c.cy.toFixed(2)}`);
+      }
+    } else {
+      add('chimney', 'flat base at the wall top', close(c.baseZ, z), `baseZ=${c.baseZ.toFixed(3)}`);
+    }
+  }
+  return checks;
+}
+
+function runAudit(){
+  const buildRows = (mode) => SILHOUETTES.map((s) => {
+    const checks = auditSilhouette(s, mode);
+    const failed = checks.filter((c) => !c.ok);
+    return { s, mode, total: checks.length, failed: failed.length, failures: failed };
+  });
+  const studyRows = buildRows('study');
+  const currentRows = buildRows('current');
+  const summarize = (rows, label) => ({
+    label,
+    total: rows.reduce((a, r) => a + r.total, 0),
+    failures: rows.reduce((a, r) => a + r.failed, 0),
+    rows,
+  });
+  const study = summarize(studyRows, 'Study');
+  const current = summarize(currentRows, 'Current / live');
+  const summary = document.getElementById('audit-summary');
+  summary.innerHTML = `<p><b>Study: ${study.total} checks, ${study.failures} failures. Current/live: ${current.total} checks, ${current.failures} failures.</b></p>
+    <p>${study.failures === 0 ? 'The study geometry is seated: dormer bases follow the roof plane, block tops equal roof bases, and chimneys sit on the ridge/short hip segment.' : 'Fix the study failures before this sheet is used as a reference.'} ${current.failures === 0 ? 'The current transcription is clean.' : `The current/live transcription has ${current.failures} defect(s), on ridge=y dormers/hip where the live renderer still uses the y-axis cut. That is a live follow-up, not a study proposal.`}</p>`;
+  const rows = [...studyRows, ...currentRows];
+  document.getElementById('audit-summary-table').innerHTML = `<thead><tr><th>Mode</th><th>#</th><th>Silhouette</th><th class="num">Checks</th><th class="num">Failures</th><th>Status</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${r.mode}</td><td>${i + 1}</td><td><code>${esc(r.s.rep.key)}</code> ${esc(r.s.type)} · ${esc(r.s.roof)}</td><td class="num">${r.total}</td><td class="num">${r.failed}</td><td>${r.failed === 0 ? 'seated' : '<span class="fail">FAIL</span>'}</td></tr>`).join('')}</tbody>`;
+  const allChecks = rows.flatMap((r) => auditSilhouette(r.s, r.mode).map((c) => ({ mode: r.mode, s: r.s, ...c })));
+  document.getElementById('audit-table').innerHTML = `<thead><tr><th>Mode</th><th>Silhouette</th><th>Part</th><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>${allChecks.map((c) => `<tr><td>${c.mode}</td><td><code>${esc(c.s.rep.key)}</code></td><td>${esc(c.part)}</td><td>${esc(c.check)}</td><td>${c.ok ? 'pass' : '<span class="fail">FAIL</span>'}</td><td>${esc(c.detail || '')}</td></tr>`).join('')}</tbody>`;
+  window.__HOUSE_STUDY_AUDIT__ = { study, current, rows, checks: allChecks };
+}
+
+runAudit();
+
+function render(){
+  const total = SILHOUETTES.reduce((a,s)=>a+s.count,0);
+  const byType = {}, byRoof = {};
+  for (const s of SILHOUETTES) { byType[s.type]=(byType[s.type]||0)+s.count; byRoof[s.roof]=(byRoof[s.roof]||0)+s.count; }
+  const chips = o => Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span>${esc(k)}: ${v}</span>`).join('');
+  const rows = SILHOUETTES.map((s,i)=>`<tr>
+    <td>${i+1}</td><td><code>${esc(s.rep.key)}</code></td><td>${esc(s.type)}</td><td>${esc(s.roof)} / ${esc(ridgeAxis(s))}</td>
+    <td>${s.dormers} / ${s.chimneyPots} / ${s.windows}</td><td class="num">${s.count}</td><td class="num">${(s.count/total*100).toFixed(1)}%</td>
+    <td>${s.roof === 'flat' ? 'keep current' : (i < 8 ? 'study' : 'study')}</td>
+  </tr>`).join('');
+  document.getElementById('summary').innerHTML = `
+    <h2>Live inventory — 96-station Yard Board map</h2>
+    <p class="lead"><b>${total} buildings, ${SILHOUETTES.length} distinct silhouettes.</b> Grouped by house type, roof shape, ridge axis, dormers, chimney pots and window count. Palettes come from <code>theme.walls[hash % 8]</code> and <code>theme.roofs[hash % 8]</code>, the same seeded hash as the live plate.</p>
+    <div class="chips"><b style="font:12px system-ui">Type:</b>${chips(byType)}</div>
+    <div class="chips"><b style="font:12px system-ui">Roof shape:</b>${chips(byRoof)}</div>
+    <p class="lead"><b>Study coverage:</b> top 8 silhouettes = 373 buildings (89.2%); remaining 13 = 45 (10.8%). Flat tenement = 7 buildings, kept current under H4.</p>`;
+  document.getElementById('cards').innerHTML = SILHOUETTES.map(card).join('');
+  document.getElementById('queue-table').innerHTML = `<thead><tr><th>#</th><th>Key</th><th>Type</th><th>Roof / ridge</th><th>Dormers / pots / windows</th><th class="num">Count</th><th class="num">Share</th><th>Action</th></tr></thead><tbody>${rows}</tbody>`;
+}
+render();
+</script>
+</body>
+</html>

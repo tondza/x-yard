@@ -1997,8 +1997,7 @@ Skins had to stay available.
 1. **A setup screen** at the prototype route, before the table. It offers:
    - **Map:** a committed fixture (24 / 60 / 96 / 576 stations) or a generated
      map with station count, local route density (sparse / standard / dense),
-     Agent count (1–6), close/far starts and a seed (with a randomise button).
-   - **Yard length:** 4–32 total turns. Appearances are derived from the same
+     Agent count (1–6), close/far starts and a seed (with a randomise button).   - **Yard length:** 4–32 total turns. Appearances are derived from the same
      relative points as 5/10/15, so a 16-turn Yard is byte-identical in rules to
      the old table and a short Yard still has three appearances.
    - **Tickets:** per-role taxi, bus, metro, special and foot budgets, prefilled
@@ -2764,4 +2763,847 @@ equality oracle, not authentication); hashing raw `JSON.stringify` (key order
 would make the digest unstable); re-sorting events by `seq` (forbidden by 0012
 — arrival order is a rule); skipping the deep-equality baseline in the
 architecture guard (it still proves JSON safety, not just hash stability).
+
+## 2026-11-20 — Landmark architectural style approved; variant pool ratified
+
+**The decision.** After several stylebook iterations the director approved the
+architectural drawing direction for landmarks: coherent buildings instead of
+stacked prisms — unified gable walls, roof overhangs, saddle joins for
+ridge-mounted towers, flush ground-anchored corner/end towers, isometric
+windows/arches, pitched roofs everywhere, towers kept tall. For Town Hall,
+Cathedral and Central Station **both studies A and B are approved** and are kept
+as a variant pool for seeded random selection per landmark at map generation.
+The same style extends to every other landmark kind as a single study (no A/B),
+and player tokens become human-figure 3D pawns (Fugitive coat + fedora, Agent
+uniform + peaked cap) on the coloured base ring. Recorded as
+[decision 0034](docs/decisions/0034-landmark-architectural-style.md) and
+VISUAL_DIRECTION decisions 19–20.
+
+**Scope.** Documentation + the design stylebook only
+(`design/moodboard/stylebook/`): approved badges on cards 1–3, eight new
+single-study landmark cards (Old Square, Church, Gardens, Infirmary, Museum,
+University, Theatre, Gasworks) and the human-figure token card. No production
+code, no fixtures, no rules touched. The production port is a future batch;
+the stylebook remains the iteration surface so later sessions can continue
+without re-deriving the direction.
+
+**Rejected alternatives.** Hiding towers behind the main mass (reads as a lost
+or sunken tower); shortening towers to fix a join; adding detached side blocks
+as a substitute for drawing quality; flat-roof swaps; scaling landmarks into
+monuments (decision 18).
+
+---
+
+## 2026-11-25 — batch-07: approved landmark architectural style in the live plate
+
+**Why.** Decision 0034 and the stylebook (cards 1–3) approved a coherent building
+language for landmarks — unified gable walls, saddle joins, flush ground-anchored
+towers, projected window/clock detail — plus an A/B variant pool for Town Hall,
+Cathedral and Central Station. Until this batch the production `CanvasCity` still
+drew those three as stacked prisms, with tower bases cutting across roof slopes.
+
+**What changed**
+
+1. `apps/web/src/prototype/landmarkArt.ts` — a pure Canvas 2D port of the
+   approved primitives: `gabledHall`, `hippedHall`, `saddleTower`,
+   `classicalPortico`, `isoWindowGrid`, `isoClock`, `isoRose`, `spireCap`,
+   `cupolaCap` and `trainShed`. Palettes come from `RtsTheme`, so Board and
+   Vintage share the geometry and the network stays the only saturated layer.
+2. The three approved A/B studies are wired as the live `townHall`, `cathedral`
+   and `station` drawings. The variant is `hashString(landmark.id + ':' +
+   map.seed) % 2` — seeded presentation data, not map data. Seed 42 draws
+   Town Hall A / Cathedral B / Station B; seed 43 draws B / A / A.
+3. `CanvasCity.tsx` records the variant per landmark in `LandmarkRec`. The old
+   `drawTownHall`, `drawCathedral`, `drawStation`, `drawBarrelRoof` and their
+   `PROVISIONAL_*` constants are removed; Basic/Iron/Night are untouched.
+4. Brief: [`docs/briefs/batch-07-landmark-primitives.md`](docs/briefs/batch-07-landmark-primitives.md).
+
+**Decisions and rejected alternatives**
+
+1. **Port the approved drawing, not a new interpretation.** Rejected: re-drawing
+   the studies from prose; the stylebook SVG functions were transcribed
+   coordinate-for-coordinate into Canvas and the palette was mapped to the
+   theme.
+2. **Variant choice is client-side seeded decoration.** Rejected: adding a
+   variant field to `GeneratedMap` or regenerating fixtures — the rules, graph
+   and station positions must stay byte-identical.
+3. **Delete the superseded prism functions instead of keeping them as a
+   fallback.** Rejected: retaining dead renderers that could be mistaken for
+   the live path; `Basic` remains the real fallback skin.
+
+**Verified.** `pnpm install` was not re-run this session (no dependency changed);
+`pnpm typecheck`, `pnpm test` (**15 files / 217 tests**), `pnpm build` and
+`pnpm check:docs` all exit 0. Browser at 1440×900 (Board and Vintage) and
+390×844 (Board): no page/console errors, no document overflow. Close-ups in
+`design/moodboard/stylebook/` show Town Hall A/B, Cathedral A/B and Station A/B
+rendered with their study features (V-chevron saddle, cupola, rose windows,
+closed train-shed lunette); the re-rendered variant is stable for a given seed.
+
+**Known limits.** The remaining landmark kinds still use their earlier drawings;
+the human-figure tokens are a separate step. The close-ups are work artifacts,
+not committed. The uncommitted stylebook/decision files from the previous round
+were deliberately kept out of this change.
+
+## 2026-12-10 — batch-08 step 1: Market Hall study ported
+
+**Why.** Decision 0034 extends the approved architectural style to every other
+landmark kind as a single study. Market Hall (stylebook card 4) was next after
+the three civic studies: the live renderer still drew a prism block with a
+lantern floating above the roof and flat 2D stalls.
+
+**What changed**
+
+1. `apps/web/src/prototype/landmarkArt.ts` — added `marketA` and
+   `drawMarketArt` on the approved primitives: gabled hall with arched bays and
+   a gable clock, saddle-roof lantern with belfry, four isometric awnings.
+   Extended the shared palette with a warm gold wall (`walls[4]`), an ochre
+   accent (`walls[2]`) and a clay roof (`roofs[2]`); `warm`/`clay` were unused
+   before, so no existing landmark changed.
+2. `apps/web/src/prototype/CanvasCity.tsx` — dispatch `market` to
+   `drawMarketArt`; deleted the old `drawMarket`, the dead `PROVISIONAL_MARKET`
+   spec and the market prism helpers. Basic/Iron/Night untouched.
+3. `.tools/screenshot/market-close.mjs` / `market-mobile.mjs` — capture scripts
+   for the before/after checks (tooling, git-ignored).
+
+**Verified.** `pnpm typecheck`, `pnpm test` (15 files / 217 tests), `pnpm build`
+and `pnpm check:docs` exit 0. Browser at 1440×900 Board and Vintage: coherent
+long gabled hall, saddle lantern base, four awnings, gable clock; no page or
+console errors, no document overflow. The 390×844 map view finds the plaque,
+but the turn banner overlaps the label, so the mobile close-up is not a clean
+drawing check; flagged.
+
+**Known limits.** The market plaque lift (26) can sit over the tall
+lantern/spire at some zooms; a separate presentation pass may raise it. The
+remaining kinds (Sports Ground, Old Square, St Mary's Church, then cards 8–14)
+and the human-figure tokens are next.
+
+**Rejected alternatives.** Porting a new interpretation instead of the approved
+  drawing (rejected — decision 0034 says port the approved drawing); keeping the
+  old prism as a fallback (rejected — dead renderer, `Basic` is the fallback);
+  adding an A/B pool to Market (rejected — decision 0034 gives single studies to
+  non-civic kinds).
+
+## 2026-12-10 — batch-08 step 2: Sports Ground study ported and revised
+
+**Why.** The director reviewed the Sports Ground and found the oval track, a
+brown base stripe on the grandstand, buildings sitting on the running track,
+a footprint too small, and a grandstand that read as a long shed. The first
+port kept the production oval base and the gabled box stand.
+
+**What changed**
+1. `apps/web/src/prototype/CanvasCity.tsx` — replaced the elliptical ground /
+   track / pitch / centre circle with a 100×52 site pad, a stadium-shaped
+   running track (82×30: two straight sides and two semicircular ends), a
+   52×22 rectangular football pitch, and a projected centre circle/line
+   (`stadiumWorld` / `circleWorld` helpers). The track is now a true
+   two-straight/two-curve stadium; the pitch and centre circle share one
+   world-space centre.
+2. `apps/web/src/prototype/landmarkArt.ts` — added `grandstandArt`: a four-tier
+   seated grandstand with a back wall, windows, a clock, a press-box tower at
+   the east end, a front-fascia clock, a cantilevered grey canopy with front
+   and side fascias, and individual seat backs. The grandstand is clear of
+   the track; the pavilion is moved east of the track; both plinths are 0.
+   The sports-ground footprint is enlarged within its block.
+3. `.tools/screenshot/sports-closeup.mjs` — a close-up capture script (tooling,
+   git-ignored).
+
+**Verified.** `pnpm typecheck`, `pnpm test` (**15 files / 217 tests**),
+`pnpm build` and `pnpm check:docs` exit 0. A 6.1× Board close-up shows the
+tiered stand, front-fascia clock, east press-box tower, grey canopy/fascia,
+no brown eave band, both buildings clear of the track, and the stadium-shaped
+track. Full-map checks show the stadium track and clear buildings.
+
+**Known limits.** The "SPORTS GROUND" plaque banner overlaps the back of the
+stand at some zooms; the clock/press box are moved to the front fascia/east
+end so they stay visible. The 390×844 mobile close-up is still not a clean
+drawing check (turn banner overlap). The director's manual re-check is pending.
+
+**Rejected alternatives.** Keeping the production oval base (rejected — the
+director rejected the continuous curve); keeping the gabled box stand
+(rejected — it read as a shed); adding a new A/B variant (rejected — decision
+0034 gives single studies); enlarging beyond the block (rejected — the pad
+fits the block and spilling would cover streets).
+
+## 2026-12-10 — Vintage road seams fixed
+
+**Why.** The Vintage plate drew each street edge's curb/sidewalk/asphalt/lane
+in one loop, so a later edge's wider border and round caps ran across an
+earlier carriageway at junctions, and the all-street lane dashes read as a
+centre seam.
+
+**What changed**
+1. `apps/web/src/prototype/CanvasCity.tsx` (`paintPlate`, non-board branch):
+   split the per-street loop into layered passes — all curbs, then all
+   sidewalks, then all asphalt, then lane marks — so a later street's border
+   cannot cover an earlier street's carriageway.
+2. Lane marks are restricted to rank 2 and drawn thinner/fainter
+   (`lineWidth * 0.5`, alpha 0.55, dash `[4, 12]`); ordinary streets no
+   longer carry a centre seam.
+
+**Verified.** `pnpm typecheck`, `pnpm test` (15 files / 217 tests),
+`pnpm build` and `pnpm check:docs` exit 0. A Vintage close-up
+(`design/moodboard/stylebook/live-vintage-closeup.png`) shows continuous road
+surfaces with lighter edges only at the outer boundaries; no interior seams
+or lane splits. Separate observations (route overlays not following road
+contours, narrow alleys, abrupt terminations) were not changed.
+
+**Rejected alternatives.** Removing lane marks entirely (rejected — rank-2
+marks on the widest streets keep a period detail without splitting ordinary
+blocks); per-street layering with per-street lane dashes (rejected — same
+junction seams).
+
+## 2026-12-10 — batch-08 step 3: Old Square study ported
+
+**Why.** The live square was a flat pad with a box plinth and a straight
+prism obelisk. The approved study adds a paved plaza, raised fountain basin,
+two-tier plinth, tapered obelisk with a pyramidion and corner lamps.
+
+**What changed**
+1. `apps/web/src/prototype/landmarkArt.ts` — added `oldSquareA` /
+   `drawOldSquareArt` on the shared primitives: rectangular 80×46 site pad,
+   elliptical paving bands, raised fountain basin with two water discs,
+   two-tier plinth, tapered obelisk with pyramidion, four corner lamps.
+   Added `disc`/`obelisk` helpers and water palette entries.
+2. `apps/web/src/prototype/CanvasCity.tsx` — dispatch `square` to
+   `drawOldSquareArt`; deleted `drawSquareLandmark` and the old
+   `PROVISIONAL_SQUARE` spec. Basic/Iron/Night untouched.
+
+**Verified.** `pnpm typecheck`, `pnpm test` (15 files / 217 tests),
+`pnpm build` and `pnpm check:docs` exit 0. Board and Vintage 1440×900
+close-ups (`design/moodboard/stylebook/live-old-square-*.png`) show the
+approved study: coherent plaza, fountain, plinth, tapered obelisk/pyramidion
+and four lamps; no floating or roof-piercing parts. The plaque label can
+hover over the obelisk tip at some zooms; raising/repositioning it is a
+separate presentation pass.
+
+**Rejected alternatives.** Keeping the old flat pad/box plinth/straight
+prism (rejected — the approved study replaces them); adding an A/B variant
+(rejected — decision 0034 gives single studies); enlarging beyond the block
+(the 80×46 pad fits).
+
+## 2026-12-10 — batch-08 step 4: St Mary's Church ported
+
+**Why.** The live church was a narrow tower over the nave west end with a flat
+2D window. The approved study adds a full-depth west tower flush with the nave
+west end and the y=12 wall line, a pitched nave roof, an entrance porch, a
+clock, a spire with cross, lancet windows and a two-tier plinth.
+
+**What changed**
+1. `apps/web/src/prototype/landmarkArt.ts` — added `churchA` /
+   `drawChurchArt` on the shared primitives: a 38×24 nave with a pitched roof
+   and four lancet windows, a full-depth 12×24 west tower (south wall, roof,
+   plinth, stringcourse, two lancet windows, clock, spire with cross), and a
+   small 10×4 entrance porch.
+2. `apps/web/src/prototype/CanvasCity.tsx` — dispatch `church` to
+   `drawChurchArt`; deleted `drawChurch` and the old `PROVISIONAL_CHURCH`
+   spec. Basic/Iron/Night untouched.
+
+**Verified.** `pnpm typecheck`, `pnpm test` (15 files / 217 tests), `pnpm build`
+and `pnpm check:docs` exit 0. Board and Vintage 1440×900 close-ups
+(`design/moodboard/stylebook/live-church-*.png`) show the approved study:
+pitched nave roof, full-depth west tower, porch, clock, spire with cross, four
+lancet windows and two-tier plinth; no detached or floating parts.
+
+**Rejected alternatives.** Keeping the narrow tower/flat window (rejected — the
+approved study replaces them); adding an A/B variant (rejected — decision 0034
+gives single studies); enlarging beyond the block (the 50×28 footprint fits).
+
+## 2026-12-10 — prototype front page stylebook link
+
+**Why.** The stylebook was a separate static folder needing a local server and
+a forwarded port; checking it was cumbersome. The prototype front page is the
+natural dev hub, so it should link to the stylebook directly.
+
+**What changed**
+1. `apps/web/vite.config.ts` — added a dev-only (`apply: 'serve'`) middleware
+   serving `design/moodboard/stylebook` at `/stylebook/` with a small MIME map
+   and path-traversal guard. The production build is unaffected.
+2. `apps/web/src/prototype/DemoSetup.tsx` — added a “Stylebook ↗” link in the
+   setup header, opening `/stylebook/` in a new tab.
+3. `apps/web/src/prototype/prototype.css` — styled the link as a small pill.
+
+**Verified.** `pnpm typecheck`, `pnpm build` and `pnpm check:docs` exit 0.
+Playwright: the front page exposes `a.demo-stylebook-link` with
+`href="/stylebook/"`; clicking it opens a popup titled “X-Yard — Visual
+Stylebook” with the Gardens card present and no page/console errors. The link
+is dev-only; the prototype route is dropped in production.
+
+**Rejected alternatives.** Copying the stylebook into `public/` (would ship it
+in the production build, contrary to its exploration-only status); a separate
+static server/port (the original friction); a new dependency (not needed —
+a small dev middleware suffices).
+
+## 2026-12-10 — St Mary's church tower prism fix
+
+**Why.** Director review of stylebook card 7 found the Study tower incomplete:
+the tower was a south wall plane plus a flat roof top, so the roof/spire
+appeared detached/floating above the nave and the shaft was open. The live
+church used the same wall-plane/flat-roof construction.
+
+**What changed**
+1. `design/moodboard/stylebook/index.html` — `churchStudy` now draws the tower
+   with `rawPrism(-26, -12, 12, 24, 0, 32, P.stone, P.slate.top, 1.0)` instead
+   of the south wall + flat roof `poly` pair, adding the south/east faces and
+   roof as one grounded prism.
+2. `apps/web/src/prototype/landmarkArt.ts` — `churchA` uses the same full
+   prism (`rawPrism(art, -26, -12, 12, 24, 0, 32, p.stone, p.slate.top,
+   art.lineWidth)`) instead of the wall-plane + flat roof; the plinth,
+   stringcourse, windows, clock and spire remain.
+
+**Verified.** Stylebook card 7 after screenshot (`stylebook-card7-after.png`):
+the Study tower is solid/grounded, roof/spire attached, no floating; the
+Current panel remains the old narrow church (before state). Game Board and
+Vintage 1440×900 close-ups (`live-church-board.png` / `live-church-vintage.png`):
+tower complete/grounded, roof/spire attached; `pnpm typecheck` clean; the
+church check reports no page/console errors.
+
+**Rejected alternatives.** Keeping the wall plane (rejected — the roof/spire
+floated); adding only a roof cap (rejected — the shaft stayed open/incomplete);
+widening the tower (rejected — the approved full-depth 12×24 footprint fits
+and matches the study).
+
+## 2026-12-10 — St Mary's church tower occlusion/draw-order fix
+
+**Why.** After the full-prism change the tower covered the lower part of the
+nave: the full prism added the tower's east face at the nave west end, and the
+tower was still drawn after the nave, so that face painted over the nave.
+The previous verification asked only whether the tower was complete/grounded,
+not what was in front of what at the junction.
+
+**What changed**
+1. `design/moodboard/stylebook/index.html` — `churchStudy` now draws the tower
+   block first (prism, plinth, stringcourse, windows, clock, spire), then the
+   nave, then the porch, then the plaque. The nave/porch cover the tower's
+   east face at the shared plane; the tower's upper part remains visible.
+2. `apps/web/src/prototype/landmarkArt.ts` — `churchA` uses the same order:
+   tower block → nave → porch.
+
+**Verified.** Stylebook card 7 after screenshot: the Study tower no longer
+covers the nave; the tower is behind/flush at the junction, the nave/porch are
+in front, and the tower is complete/grounded. Game Board and Vintage 1440×900
+close-ups (`live-church-board.png` / `live-church-vintage.png`): same result;
+the tower does not cover the nave's lower part. `pnpm typecheck` clean; the
+church check reports no page/console errors.
+
+**Rejected alternatives.** Tweaking the tower geometry instead of the draw
+order (rejected — the overlap was the draw order); drawing the nave first and
+accepting the cover (rejected — the user reported it); leaving the stylebook
+and game with different orders (rejected — they must match).
+
+## 2026-12-10 — St Mary's church spire/roof footprint fix
+
+**Why.** The tower is 12 wide x 24 deep, but its spire used the square
+`spireCap` with a 12.8 x 12.8 base: the spire base was square and much
+narrower in depth than the rectangular tower roof. The user saw the square
+roofing material against the rectangular tower.
+
+**What changed**
+1. `design/moodboard/stylebook/index.html` — added `spireCapRect(cx, cy, hx,
+   hy, baseZ, height, roof, cross, pinnacles, pal)` with separate half
+   extents; `churchStudy` now uses `spireCapRect(-20, 0, 6, 12, 32, 14,
+   P.slate, true)`.
+2. `apps/web/src/prototype/landmarkArt.ts` — added the same `spireCapRect`
+   primitive; `churchA` now uses `spireCapRect(art, -20, 0, 6, 12, 32, 14,
+   p.slate, true)`.
+
+**Verified.** Stylebook card 7 after screenshot and game Board/Vintage
+close-ups re-captured and read by vision: the spire base is 12 x 24, matching
+the tower roof top, with no square overhang or depth mismatch. `pnpm typecheck`
+clean; the church check reports no page/console errors.
+
+**Rejected alternatives.** Keeping the square spire (rejected — the reported
+footprint mismatch); scaling the square spire (rejected — it would still be
+square and only fit part of the depth); changing the tower to a square 12 x 12
+footprint (rejected — the approved tower is 12 x 24 full-depth).
+
+## 2026-12-10 — City Museum stylebook: shaded hemispherical dome + cylindrical drum
+
+**Why.** The City Museum study used a flat cap for the dome: a half-ellipse with
+three straight ribs and no surface normal/light/shadow model. Every round shape
+in the stylebook had the same limitation. The drum was a square box, so the round
+dome sat on a mismatched footprint; the old square drum east face also had a
+malformed five-point polygon that read as a floating tan facet. The director asked
+for a theoretical base for round/dome rendering and a City Museum trial.
+
+**What changed**
+1. `design/moodboard/stylebook/index.html` — added `domeCap3D`, a reusable
+   shaded isometric hemisphere helper. It samples a hemisphere: a curved near
+   base rim, an upper silhouette, a diagonal light/shadow gradient, four latitude
+   rings and four meridian ribs, with all construction lines clipped to the
+   silhouette. The original flat `domeCap` is retained for the `Current (Live)`
+   before-state.
+2. `design/moodboard/stylebook/index.html` — `museumStudy` now uses a
+   `cylinderWorld` drum (r = 6, z = 22..24) seated on the hip ridge, plus the
+   new `domeCap3D` (r = 7.5, z = 24, copper). The Current panel keeps the old
+   square drum and flat dome, so the before/after comparison stays honest.
+3. Card 10 title/`why`/`capStudy` updated to describe the shaded hemispherical
+   dome and cylindrical drum.
+
+**Verified.** Stylebook card 10 current/study panels re-captured at 1440×900
+(DPR 2) and read by vision. The Study dome reads as a rounded 3D hemisphere with
+a diagonal highlight/shadow, curved base rim, latitude rings and meridian ribs;
+no stray green lines outside the silhouette; the drum is a clean cylinder with
+no floating tan facet or gaps. The Current panel keeps the old square drum/flat
+dome. The full card layout is clean: title, rationale, both panels and captions
+have no overlap or clipping.
+
+**Rejected alternatives.** Replacing the shared `domeCap` globally (rejected for
+this pass — it would have silently changed the Current before-state and the
+other cards); keeping the square drum (rejected — the round dome needs a round
+seat); adding only a gradient (rejected — without latitude/meridian construction
+lines the form still read as a shaded disc); clipping the detail lines (rejected
+as a first fix — the stray lines were the unclipped base ellipse/rim, removed by
+using the near rim as the base and clipping all construction to the silhouette).
+
+**Status.** Stylebook study only; not ported to `landmarkArt.ts`/`CanvasCity`.
+Director review of the City Museum study is pending. The known future gap for
+round/arch/3D helpers remains for the other landmark kinds until the study is
+approved.
+## 2026-12-12 — Stylebook cards 9–13: painter-order + round/3D study pass
+
+**Why.** The director asked to continue improving the *study* versions of the
+landmarks starting from card 9, applying the newly understood reason for
+drawing-order failures (which part of a building is in front of which) across
+the remaining templates, with human validation kept in the loop. Cards 10–13
+still drew their parts as hand-ordered string concatenation, so a tall part
+could outrank the roof it sits on; their round forms used the flat `domeCap`
+stand-in; the theatre marquee was a single 2D quad; the City Museum drum had
+flat 2D windows that read as detached dark teeth; and the gasworks chimney's
+ground-level walls painted over the retort-house roof.
+
+**What changed** — all in `design/moodboard/stylebook/index.html`, study only;
+the `Current` panels, `landmarkArt.ts` and `CanvasCity.tsx` are untouched.
+
+1. `domeCap3D` gained an optional `rise` (squashable ellipsoidal dome). Added
+   two shared helpers: `cylinderArchedWindows` (arched windows projected onto
+   the curved visible face of a `cylinderWorld` drum) and `marqueeCanopy`
+   (sloped top, front/side fascias, lamps and rods tying it to the portico
+   lintel).
+2. `museumStudy`, `universityStudy`, `theatreStudy` and `gasworksStudy` now use
+   the same `paint(parts)` / `depthOfBox` back-to-front machinery as card 9's
+   `hospitalStudy`: one depth key per volume, mounted parts (drum, dome,
+   saddle tower, portico, marquee, plaque) at host depth + epsilon, and long
+   volumes split where one key would be wrong at one end. Card 9's study was
+   also fixed at its junctions: `gabledHall` gained `opts.verge` so the four
+   split rear-ward pieces no longer draw a dark verge tip (a black hook at the
+   east end), and both pavilion wings now stop at the spine's front eave
+   (y = -6, depth 16) instead of overlapping it in plan, removing the triangular
+   roof `fin` where two slopes crossed.
+3. City Museum: the flat 2D window plane under the dome was replaced by three
+   arched windows on the curved drum surface, seated under the shaded dome.
+   University: the east wing now draws after the hall (it is nearer), so its
+   front gable is flush instead of showing a white seam behind the hall gable;
+   the saddle tower uses the hall's depth. Grand Theatre: the flat `domeCap`
+   became the shaded ribbed `domeCap3D`, and the floating red quad became a 3D
+   marquee canopy. Gasworks: the flat half-ellipse became a shaded low dome
+   (`rise` 11), sawtooth lights gained glazing bars and slate courses, and the
+   capped chimney moved behind the retort house with its depth keyed to the
+   roof plane, so its buried base no longer paints over the roof.
+4. Card 10/12/13 `capStudy` captions updated to describe the new drawings.
+5. `.tools/screenshot/stylebook-study-capture.mjs` and
+   `stylebook-study-before-after.mjs` (dev-only tooling) capture clean
+   before/after study close-ups on a fresh page rather than resizing the live
+   page's SVG, which had produced mixed-card screenshots.
+
+**Verified.** `stylebook-study-capture.mjs` reports no page/console errors.
+Card 9 close-up crops of the left chimney/spine and right wing/chimney junctions
+confirm the verge hook and the crossing roof fin are gone, with the wings
+meeting the spine in a clean valley and both chimneys seated on the roof.
+Before/after sheet `design/moodboard/stylebook/study9-13-before-after.png`,
+per-card close-ups and `study9-13-review-sheet.png` were read by vision with
+targeted junction/occlusion questions: City Museum drum windows sit on the
+curved drum with no stray teeth; University east wing is flush and the saddle
+tower straddles the ridge; Grand Theatre dome reads as a shaded ribbed 3D
+hemisphere and the marquee as an attached canopy with fascia and lamps;
+Gasworks crown reads as a rounded low dome, the chimney is behind the retort
+house with its base hidden, and the glazing bars sit on the sawtooth lights.
+`pnpm typecheck`, `pnpm test` (15 files / 217 tests), `pnpm build` and
+`pnpm check:docs` all exit 0.
+
+**Rejected alternatives.** Keying the tall chimney/drum/tower to their own far
+corner (rejected — a high `z1` makes a mounted part outrank its host roof);
+keeping flat `domeCap` on the theatre and gasworks (rejected — 2D stand-in);
+a `rise` of 6 for the gasholder crown (rejected — it read as a flat mesh disc,
+11 reads as a shallow rounded dome); drawing the east wing before the hall
+(rejected — that is the old white-seam order, wrong for the nearer volume);
+porting any study to `landmarkArt.ts` (rejected — director review first).
+
+**Status.** Stylebook study only, not ported to the game. Director review of
+cards 9–13 is pending; the plan is to roll the same painter-order pass over
+the other building templates only after the studies are confirmed.
+## 2026-12-12 — Stylebook feedback round: three junction/detail fixes
+
+**Why.** The director reviewed the cards 9–13 studies and named three defects:
+the gasworks retort house roof looked "incomplete from side"; the Grand Theatre's
+brown rectangle in front of the building was not legible; and the City Museum's
+circular dome "blending" into the roof could be improved.
+
+**What changed** — all in `design/moodboard/stylebook/index.html`, study only;
+`Current` panels, `landmarkArt.ts` and `CanvasCity.tsx` untouched.
+
+1. Gasworks: the sawtooth roof's SE end had a paper-coloured triangular void
+   under the last bay's roof slope because no end wall closed the profile.
+   Added the triangular brick end cap at `xEnd` plus the eave line at z = 14,
+   so the side reads as a closed gable-like sawtooth end.
+2. Grand Theatre: abstract dark "note" blocks on the marquee were replaced by
+   real isometric text. Added `skewedWallText` (SVG matrix shear along the front
+   wall plane) and gave `marqueeCanopy` a taller fascia with a cream sign panel
+   reading THEATRE, canopy seams, a bulb fringe and lintel rods. The red canopy
+   now reads as a theatre marquee rather than an unexplained rectangle.
+3. City Museum: added `drumSaddle`, a round drum seat whose bottom edge is a
+   saddle chevron following the front hip-roof slope, flashed with a dark
+   chevron and closed by a thin collar rim. The drum now rises from the roof on
+   a defined stone skirt + cylindrical band with curved-surface windows, and
+   the shaded dome sits above it. A filled light collar ellipse tried first read
+   as a detached cream saucer; the shaded skirt with an unfilled rim does not.
+4. `.tools/screenshot/stylebook-feedback-before-after.mjs` (dev-only tooling)
+   composes the feedback before/after sheet; `study-feedback-before/` holds the
+   captures the director reacted to.
+
+**Verified.** `stylebook-study-capture.mjs` reports no page/console errors.
+Tight junction crops and the whole-card before/after sheet were read by vision
+with targeted questions: sawtooth side closed with a clean roof/wall line,
+THEATRE legible on the marquee with seams/fascia/bulbs/rods, museum drum seated
+on the hip roof with visible flashing and no gap or floating part.
+`pnpm typecheck`, `pnpm test` (15 files / 217 tests), `pnpm build` and
+`pnpm check:docs` all exit 0.
+
+**Rejected alternatives.** A filled light collar ellipse under the museum drum
+(rejected — read as a floating cream saucer); abstract letter blocks on the
+marquee (rejected — read as musical notes/flags); widening the sawtooth roof
+(rejected — the defect was a missing end wall, not a footprint); porting any of
+these to the game (rejected — director review first).
+
+**Status.** Stylebook study only, not ported. Director review of the three fixes
+is pending.
+## 2026-12-12 — Stylebook cards 8–13 ported into the game renderer
+
+**Why.** The director approved all stylebook *study* versions over the current
+game buildings and asked for every new design to be updated in the game. Cards
+1–7 were already ported (batch-07/08); the six remaining building kinds
+(gardens, hospital, museum, university, theatre, gasworks) still used the old
+prism renderers in `CanvasCity.tsx`. Decision 0034 approves the architectural
+direction, so this is transcription of approved drawings, not a new review.
+
+**What changed**
+
+1. `apps/web/src/prototype/landmarkArt.ts`
+   - Extended the theme-derived `Palette` with `brick`, `terracotta`,
+     `glassRib`, `accent`, and the park/tree/street/pad-edge tokens needed by
+     the studies; no hard-coded stylebook colours in production.
+   - `HallOptions.verge` suppresses the SE gable verge trim on split volumes.
+   - Added shared primitives transcribed from the stylebook: `screenPoly`,
+     `screenSeg`, `screenEllipse`, `screenCircle`, `cylinderWorld`,
+     `cylinderArchedWindows`, `drumSaddle`, `domeCap3D` (optional `rise`),
+     `skewedWallText`, `marqueeCanopy`. Absolute study pixel constants are
+     divided by `STUDY_SCALE = 1.62` because the game's `project()` maps one
+     world unit to one screen unit.
+   - Added `<kind>A` studies `gardensA`, `hospitalA`, `museumA`,
+     `universityA`, `theatreA`, `gasworksA` and exported `draw<Kind>Art`
+     wrappers. Call order is the studies' depth-sorted painter order
+     (`depth = x1 + y1 + z1`, far first; mounted parts inherit host depth).
+2. `apps/web/src/prototype/CanvasCity.tsx` — dispatched the six kinds to the
+   new drawings; deleted `drawGardens`/`drawHospital`/`drawMuseum`/
+   `drawUniversity`/`drawTheatre`/`drawGasworks`, the now-dead `drawSpire`/
+   `drawDome`/`drawClock`/`drawCylinder`/`drawPortico` helpers, their six
+   `PROVISIONAL_*` specs and `PROVISIONAL_PORTICO_DEPTH`; removed the unused
+   local palette shims in `drawLandmark`. `drawSportsGroundBase` stays (the
+   sports ground still needs its track/pitch base).
+3. `.tools/screenshot/landmark-port-check.mjs` and
+   `landmark-port-gallery.mjs`: dev-only capture tooling for the live-game
+   close-ups and review gallery.
+
+**Presentation only:** no rules, map data, fixtures, test-count changes or new
+dependencies; `Basic`/`Iron`/`Night` keep their existing drawings.
+
+**Verified.** `pnpm typecheck`, `pnpm test` (15 files / 217 tests),
+`pnpm build` and `pnpm check:docs` exit 0. Live-game close-ups at 1440x900
+Board and Vintage (`port-*.png`), plus the 576-station fixture for Botanic
+Gardens and Royal Infirmary, were captured with zoom-at-plaque and checked for
+page/console errors and document overflow; `port-review-gallery.png` collects
+them for director review.
+
+**Rejected alternatives.** Re-deriving the geometry from the captions
+(rejected — decision 0034 says transcribe the approved drawing and its painter
+order); keeping the prism renderers as a fallback (rejected — dead renderer,
+`Basic` is the fallback); adding A/B variants (rejected — decision 0034 gives
+single studies to non-civic kinds); porting before the studies were approved
+(rejected — review came first).
+
+**Status.** Six kinds ported; director visual review of the live game pending.
+Card 14 (human-figure player tokens) and landmark compound footprints remain
+separate steps.
+## 2026-12-12 — House-template stylebook (1.1) and renderer port (1.2)
+
+**Why.** Option 1 of the map-aesthetics plan: apply the painter-order
+understanding to the ordinary house templates, with a current-vs-study
+stylebook before any implementation. The director reviewed 1.1 and ruled:
+H1 (terrace/gable) study OK; H2 (townhouse/hip) chimneys hovered in the air;
+H3 (warehouse/sawtooth) Current is better — "don't try to improve"; H4
+(tenement/shop) little improvement.
+
+**What changed**
+
+1. `design/moodboard/stylebook/houses.html` (dev-only) — four house-template
+   cards whose Current panels are transcribed from `city.ts` /
+   `CanvasCity.tsx` dimensions, palette and call order, grounded by Board and
+   Vintage live captures; plus a painter-order audit and a director-review
+   section with verdict badges. Linked from the landmark stylebook header.
+   1.1 fix after review: H2's chimneys were placed at 22%/78% of the footprint
+   width while a hip ridge only spans the inset segment, so they floated; both
+   now sit on the ridge segment with flash lines.
+2. `apps/web/src/prototype/CanvasCity.tsx` (step 1.2, approved H1/H2 scope
+   only):
+   - `drawGableRoof` and `drawHipRoof` now shade the far slope dark and the
+     near slope light (matching the approved landmark primitives), with roof
+     courses, ridge crest and bargeboard lines.
+   - Added `drawSlopeSeatedBlock`: a mounted dormer's SE wall terminates on the
+     roof plane (zBack→zFront) instead of a closed prism painting over it.
+     `drawDormers` now computes the actual near-slope surface height, allows
+     hip roofs, and is enabled on Board as well as Vintage (still `detail`-gated).
+   - `drawChimneyPots`: gable/hip chimneys sit exactly on the ridge
+     (`height + rise`), and hip chimneys are placed inside the inset ridge
+     segment; other roof shapes keep their existing planting.
+   - Left untouched per the director: `drawSawtoothRoof`, `drawMansardRoof`,
+     `drawFlatRoof`, `drawAwning` gating and `city.ts` data.
+3. Dev-only capture tooling: `house-live-capture.mjs`,
+   `house-stylebook-capture.mjs`, `house-12-before-after.mjs`.
+
+**Verified.** `pnpm typecheck`, `pnpm test` (15 files / 217 tests),
+`pnpm build`, `pnpm check:docs`, `git diff --check` all exit 0. Stylebook
+capture reports no page/console errors; live captures report no page/console
+errors; before/after sheet `house-12-before-after.png` and zoomed roof crops
+read by vision show dark far / light near slopes, courses and bargeboards,
+seated dormers and ridge chimneys, no floating parts, box seams or
+overpainting. Board and Vintage both checked.
+
+**Rejected alternatives.** Porting the H3 sawtooth study (rejected — director
+prefers Current); H4 flat/awning changes (rejected — little gain); placing hip
+chimneys by footprint fraction (rejected — they hover off the short ridge);
+keeping dormers Vintage-only (rejected — approved studies show them on Board).
+
+**Status.** 1.2 is live in the renderer; director review of the live result is
+pending. Remaining option-1 items (wall/pitch variety, awnings) are largely
+already present via `theme.walls` / `ROOF_PITCH`, or were rejected above.
+
+## 2026-12-12 — House-template step 1.3: live-majority study sheet
+
+**Why.** Step 1.2 ported the approved gable/hip fixes, but the 96-board inventory
+shows the majority of houses are split terrace units with no dormer, one window
+and one ridge chimney (312 of 418 buildings, 74.6%), not the full-width terraces
+drawn in the approved H1 study. The next layer is a detail pass on the actual
+dominant silhouette.
+
+**What changed**
+
+1. `design/moodboard/stylebook/house-studies.html` (dev-only) — an H5 card for
+   the exact 119× `terrace|gable|x|0|1|1` silhouette (14.25 × 26.52 footprint,
+   13 m height, 7.98 rise, gravel roof, cream walls, one ridge chimney). Current
+   is transcribed from the live post-1.2 renderer; Study adds a cornice band, a
+   seated dormer with a window, and a flashed ridge chimney, keeping the live
+   footprint, height, roof and wall palette. The page also has a painter-order
+   / scope audit and a top-8 queue table (373 of 418, 89.2%).
+2. Dev-only capture check: `.tools/screenshot/house-studies-check.mjs` and
+   `house-studies-check.png`.
+
+**Verified.** `pnpm typecheck` and `pnpm test` exit 0 (199 game-core + 18
+map-generator tests). The study sheet loads with no page/console errors, no
+document overflow, 14 polygons in the Current panel and 22 in the Study panel,
+and 8 queue rows. The sheet is static HTML; it is not part of `pnpm build`.
+
+**Rejected alternatives.** Porting a material/massing change (rejected for this
+step — the study isolates the detail layer); changing split-unit dormer data
+before director approval (rejected — the study is the proposal); touching
+sawtooth/mansard/flat paths (rejected — H3/H4 stay out of scope).
+
+**Status.** Study only; director review pending. Next: approve or expand H5,
+then decide whether the dominant split-unit path gets the cornice/dormer/flash
+layer in `CanvasCity.tsx` and whether split units carry a dormer in `city.ts`.
+
+## 2026-12-12 — House-template step 1.4: full-inventory study sheet
+
+**Why.** The director chose option 2: review the whole live majority before any
+renderer change. Step 1.3 covered the dominant 119-building silhouette; the
+other 20 silhouettes / 299 buildings were still unstudied.
+
+**What changed**
+
+1. `design/moodboard/stylebook/house-studies.html` — now data-driven from the
+   96-board inventory: 21 cards (one per silhouette), 19 study proposals and 2
+   flat tenement keep-current records under H4. Each card shows Current (post-1.2
+   live transcription) and Study (cornice band, seated dormer with window where
+   the type has one, flashed ridge/hip chimney where it has one, hip pots on the
+   short ridge segment, dormer bases on the roof plane). The page has a
+   painter-order/scope audit, a type/roof summary, and a 21-row queue table.
+2. `.tools/screenshot/house-studies-check.mjs` — expanded check: 21 cards, 0
+   empty panels, 19 study panels, 2 keep-current panels, 21 queue rows, no
+   page/console errors, no document overflow.
+
+**Verified.** `pnpm typecheck` and `pnpm test` were green before the study
+expansion (no production code changed); the static sheet check reports 21 cards /
+19 study / 2 keep-current / 21 queue rows / 1048 Current polygons / 517 Study
+polygons, no errors or overflow. `pnpm check:docs` after the doc updates.
+
+**Rejected alternatives.** Porting any of the 19 studies before director review
+(rejected — this step is a review artifact); changing split-unit dormer data
+(rejected — the study is the proposal); touching flat/sawtooth/mansard paths
+(rejected — H3/H4 out of scope).
+
+**Status.** Study only; director review pending. Next: approve the 19 study
+proposals (or a subset), then port the cornice/dormer/flash layer to the
+dominant gable/hip paths in `CanvasCity.tsx` and decide whether split units
+carry a dormer in `city.ts`.
+
+## 2026-12-12 — House studies linked from the stylebook hub
+
+The step-1.4 sheet was served at `/stylebook/house-studies.html` but was not
+linked from the stylebook hub or the prototype front page. Added a
+`House-template studies (step 1.4, full inventory)` link in
+`design/moodboard/stylebook/index.html`.
+
+**Verified.** Prototype front page (`/?skin=board`) exposes its existing
+`Stylebook` link to `/stylebook/`; the hub now links to `house-studies.html`;
+that page renders 21 cards, 19 study panels, 2 keep-current panels, with no
+page/console errors and no document overflow.
+
+---
+
+## 2026-12-12 — House studies: dormer axis audit and live renderer fix
+
+**Why.** The step-1.4 sheet's audit exposed four silhouettes whose dormer base
+sat at or above the ridge line: `b0-4-0-0`, `b0-4-0-1`, `b4-5-0-2`, `b5-10-0-2`.
+Root cause was placement, not the four heights: the dormer code assumed the near
+slope was always `+y` (ridge along x). A ridge=y gable/hip dormer was centred on
+the ridge (`cx = x + w/2`), and the saddle chevron rose to the ridge height — a
+block that straddles a ridge, not one that sits on a single slope. The audit had
+no automated geometry check before this step.
+
+**What changed**
+
+1. `design/moodboard/stylebook/house-studies.html`:
+   - `dormerPlacements` now derives the axis from `ridgeAxis(s)` (hip uses
+     `w >= h`; gable uses the declared ridge) and puts the dormer on the near
+     slope at 0.72 across it, stepping along the ridge. For ridge=y, `cx` is
+     fixed at `0.72w` and `cy` steps; for ridge=x, `cy` is fixed at `0.72h` and
+     `cx` steps.
+   - `saddleSeat` is axis-aware. Ridge=x: front face is a rectangle at the near
+     base, right face a trapezoid from the rear base to the near base. Ridge=y:
+     right face is a rectangle at the near base, front face a trapezoid from the
+     far base to the near base. The old chevron-to-ridge is gone; the base
+     follows the plane.
+   - The block top is `max(zFront, zBack) + height`, not `zFront + height`, so a
+     dormer whose far side is higher cannot invert or float.
+   - `currentDormers` uses the same axis-aware `slopeSeatedBlock`, so the Current
+     panels match the fixed geometry.
+   - `auditSilhouette(s, mode)` runs Study and Current/live audits. Every dormer
+     checks all four base corners against `surfaceAt`, the block top against
+     `max(base) + height`, the window inside the block top, the footprint, and
+     the eave/range. The audit exposes `window.__HOUSE_STUDY_AUDIT__` with
+     `study` and `current` summaries.
+2. `.tools/screenshot/house-studies-check.mjs` reads the two-mode audit and
+   reports study/current totals and failures.
+3. `apps/web/src/prototype/CanvasCity.tsx` — same root-cause fix in the live
+   renderer: `drawSlopeSeatedBlock` takes an axis and draws the correct faces;
+   `drawDormers` computes axis (hip by `w >= h`, gable by ridge, mansard y),
+   places the dormer on the near slope and steps along the ridge, and uses
+   `max(zFront, zBack) + dormer height` for the top. Ridge=y and h>w hip dormers
+   now sit on the correct slope instead of the ridge. Presentation-only; no
+   rules, data or test changes.
+
+**Verified.** `pnpm typecheck` exit 0 (all five projects); `pnpm build` exit 0;
+`pnpm test` — 199 game-core + 18 map-generator tests passing.
+`house-studies-check.mjs`: 21 cards, 19 study panels, 2 keep-current, 21 queue
+rows, 1060 Current / 529 Study polygons, 0 overflow, 0 page/console errors;
+audit Study 197 checks / 0 failures, Current 209 / 0. Live capture of block
+`b0-4` (the hip with h>w and one dormer) in board and vintage: generated with
+0 page/console errors; `house-live-b0-4-target-board.png` / `-vintage.png`.
+Automated visual inspection of the PNG returned a 402 insufficient-credits
+error, so the live visual is not eye-verified here; the structural audit and
+build are the acceptance, and the PNG is left for the director/desktop check.
+`pnpm check:docs` after the doc updates.
+
+**Rejected alternatives.** Keeping the chevron-to-ridge saddle (rejected — it
+is only correct when the block straddles a ridge; a dormer on a single slope
+needs a planar cut); tuning the four `zFront` values (rejected — the bug is
+axis/placement, not the numbers); changing the live renderer without the audit
+(rejected — the audit is the gate).
+
+**Status.** Study sheet and live renderer are clean under the audit; director
+review of the visual result is still pending. Next: confirm the audit table,
+then port any remaining approved studies; no dormer geometry change without
+director approval.
+
+---
+
+## 2026-12-17 — Board/Vintage lot ground and small outbuildings
+
+**The request.** On Board, white gaps in the middle of the city still stood out
+against the dense blocks. The director wanted small huts / kiosks / sheds (and
+a gardeners' shed in parks) in the empty/partial lots, no white at all on
+Board, and brownish-grey blocks instead of the flat light fill. The same light
+buildings were wanted in Vintage, which was already better but still had
+contrast against dense blocks.
+
+**What changed**
+
+1. `apps/web/src/prototype/city.ts`
+   - New `Shed` / `ShedKind` (`gardenShed`, `kiosk`, `hut`, `shed`),
+     `structuresForMap(map)`, and the `PROVISIONAL_SHED_*` / `PROVISIONAL_TREE_LOT_*`
+     constants. Every decision is seeded by `hashString('structures-<block>') ^ map.seed`.
+   - Parks get one garden shed when large; built blocks get one when empty, or
+     when ≤2 buildings with coverage <0.55 (partial chance) or ≤4 buildings
+     (dense chance). Sheds avoid building footprints, block edge margins and
+     other sheds; landmark blocks are skipped so landmarks read clearly.
+   - `treesForMap` now also plants in built blocks (1–2 in half of built blocks,
+     3–4 in empty blocks), avoiding footprints/sheds and a landmark-block
+     exclusion, with a 6-unit inset.
+2. `apps/web/src/prototype/CanvasCity.tsx`
+   - `ShedRec`, `PlateScene.structures`, `gridStructures`, and a
+     `drawShed` scene entry: gable roof, four shaded walls, front door, depth
+     sorting and a cast shadow. Sheds are drawn in the same ordered pass as
+     buildings/trees, so they sit behind landmarks/routes correctly.
+   - Built blocks now use the theme's brownish-grey `blockEdge` at a seeded
+     per-block alpha (0.45/0.55/0.65) instead of the flat light block fill;
+     parks keep their green. This is the "no white blocks" change.
+3. `.tools/screenshot/shed-check.ts` — deterministic count/overlap check over
+   `buildingsForMap` / `structuresForMap` / `treesForMap`.
+4. `.tools/screenshot/ground-colors.mjs`, `shed-canvas-check.mjs`,
+   `sheds-zoom.mjs` — canvas pixel samples and zoom captures for review.
+
+**Verified.**
+
+- `pnpm typecheck` exit 0 (all five projects).
+- `pnpm test` — 199 game-core + 18 map-generator tests passing.
+- `pnpm build` exit 0; `pnpm check:docs` all links/counts current.
+- `shed-check.ts` on the 96 map: 38 structures (13 sheds, 15 huts, 9 garden
+  sheds, 1 kiosk), 152 trees; 0 structure-on-building and 0 structure-on-structure
+  overlaps; 3 tree canopies overhang buildings (natural canopy, trunks clear).
+  All 12 empty blocks on this fixture are landmark blocks (university, square,
+  cathedral, sports ground, museum, town hall, gasworks, market, station) or
+  parks — no totally empty non-landmark lots.
+- Canvas pixel samples at a free point in sparse block `b0-2`: Board
+  (206,194,172) and Vintage (132,112,87), i.e. brownish-grey lot ground, not
+  the flat light fill; a `b0-0` shed sample returns warm wall/roof/door colours.
+- `lots-verify.mjs`: `landmarkBeforeStation` / `landmarkBeforeTokens` true at
+  1440 and 390, 96 station hits, 0 overflow, 0 page/console errors (the
+  pre-existing station-disc/node coincidences `n16/n26/n66/n17` are unchanged
+  and are not landmark labels).
+- `gameplay-576.mjs`: turn 01 → 02, 3 destinations, no errors.
+
+**Known limits.** Sheds are small at whole-map zoom; the director should look
+at a zoomed block. Landmark blocks intentionally carry no sheds. Three tree
+canopies overhang roofs (canopy, not trunk) — acceptable natural overhang, not
+a placement bug. No new dependencies; no map-data or rules changes.
+
+**Files.** `apps/web/src/prototype/city.ts`, `apps/web/src/prototype/CanvasCity.tsx`,
+`.tools/screenshot/shed-check.ts`, `.tools/screenshot/ground-colors.mjs`,
+`.tools/screenshot/shed-canvas-check.mjs`, `.tools/screenshot/sheds-zoom.mjs`,
+and review captures in `design/moodboard/stylebook/` (`sheds-board-1440.png`,
+`sheds-vintage-1440.png`, `sheds-board-zoom2.png`, plus the before
+`lots-fix-board-1440.png`).
+
+**Status.** Implemented and verified; director review requested. Next: the five
+review steps in the review request; if the density/placement is right, keep
+it; if the user wants more or fewer outbuildings, tune the provisional
+constants, not the rules.
 

@@ -1,0 +1,1764 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-Yard — Visual Stylebook</title>
+<style>
+  :root { --paper:#fdf9ec; --ink:#2a2018; --soft:#806e55; --line:#eadfc6; --accent:#a43d33; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#efe7d4; color:var(--ink); font:14px/1.45 Georgia,'Times New Roman',serif; }
+  header { padding:20px 26px 16px; border-bottom:1px solid var(--line); background:var(--paper); }
+  h1 { font-size:25px; margin:0 0 5px; letter-spacing:.02em; }
+  .lead { margin:0; max-width:95ch; color:#5b4a36; }
+  .locks { margin-top:11px; display:flex; gap:7px; flex-wrap:wrap; }
+  .locks span { background:#f5ecd7; border:1px solid var(--line); padding:3px 8px; border-radius:2px; font-size:12px; }
+  main { padding:20px 26px 74px; display:grid; grid-template-columns:repeat(auto-fill,minmax(680px,1fr)); gap:18px; }
+  .card { background:var(--paper); border:1px solid var(--line); padding:14px 16px 12px; box-shadow:0 1px 0 #d9ccb0; }
+  .card h2 { font-size:18px; margin:0 0 3px; }
+  .why { font-size:12.5px; color:#6b5942; margin:0 0 10px; }
+  .panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:9px; }
+  .panel { border:1px solid var(--line); background:#fffdf5; }
+  .panel h3 { font:600 11px/1.2 system-ui,sans-serif; letter-spacing:.1em; text-transform:uppercase; color:var(--soft); margin:0; padding:6px 8px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+  .panel svg { display:block; width:100%; height:auto; }
+  .cap { font-size:12px; color:#6b5942; margin:6px 0 0; line-height:1.4; }
+  .vote { display:flex; gap:6px; margin-top:10px; font-family:system-ui,sans-serif; align-items:center; flex-wrap:wrap; }
+  .vote button { font:inherit; font-size:12px; padding:4px 10px; cursor:pointer; border:1px solid var(--line); background:#f8f1dd; color:var(--ink); }
+  .vote button.on { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .vote .tag { margin-left:auto; font:600 11px system-ui,sans-serif; color:#8f2f26; }
+  .badge { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:2px; background:#3f7a52; color:#fdf9ec; font:600 10px/1.4 system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; vertical-align:middle; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:#fffaf0; border-top:1px solid var(--line); padding:9px 26px; display:flex; gap:10px; align-items:center; font-family:system-ui,sans-serif; font-size:12px; z-index:10; }
+  footer button { font:inherit; font-size:12px; padding:5px 10px; cursor:pointer; background:#f8f1dd; border:1px solid var(--line); }
+  #notes { flex:1; color:#5b4a36; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+</style>
+</head>
+<body>
+<header>
+  <h1>X-Yard — Visual Stylebook</h1>
+  <p class="lead"><b>Direction approved 2026-11-20</b> (<a href="../../../docs/decisions/0034-landmark-architectural-style.md">decision 0034</a>). Landmarks are drawn as coherent buildings, not stacked prisms: unified gable walls, roof overhangs, saddle joins for ridge-mounted towers, flush ground-anchored corner/end towers, and isometric windows and arches. <b>Town Hall, Cathedral and Central Station keep both studies A and B</b> as a variant pool for seeded random selection when a map is generated. Cards 6–13 extend the same style to the remaining landmark kinds (single study each); card 14 makes player tokens human figures. The live renderer's root defect: tower prisms are drawn from eaves or ground level <em>on top of</em> sloped roofs that sit in front of them, and gable ends are split into a box plus a triangle with a seam line.</p>
+  <div class="locks">
+    <span><a href="houses-overview.html">All live house styles &amp; study queue →</a></span>
+    <span><a href="houses.html">House-template stylebook (step 1.1) →</a></span>
+    <span><a href="house-studies.html">House-template studies (step 1.4, full inventory) →</a></span>
+    <span>Pitched roofs kept everywhere</span>
+    <span>Continuous gable walls — no box-top seam line</span>
+    <span>Roof towers straddle the ridge (saddle join, no floating V-base)</span>
+    <span>Corner/end towers rise flush from ground level</span>
+    <span>Isometric windows, arches, cornices &amp; overhangs</span>
+  </div>
+</header>
+<main id="cards"></main>
+<footer>
+  <span id="notes">No verdicts yet.</span>
+  <button id="copy">Copy notes</button>
+</footer>
+<script>
+const P = {
+  paper:'#fdf9ec', pad:'#f5ebd2', padEdge:'#d8c8a5', line:'#eadfc6',
+  ink:'#6e5d47', dark:'#2a2018',
+  stone:{light:'#f6e8c8', mid:'#e7d2a8', dark:'#c6aa7b', plinth:'#b59868'},
+  warm:{light:'#f2dfba', mid:'#dfc492', dark:'#bc9e6b', plinth:'#a88958'},
+  brick:{light:'#e5bea3', mid:'#d19c7c', dark:'#ad7859', plinth:'#8f5f43'},
+  slate:{top:'#7f8c94', edge:'#5b666e', dark:'#475158', ridge:'#9aa6ae'},
+  copper:{top:'#5f9b84', edge:'#3f7462', dark:'#2f594b'},
+  clay:{top:'#c26a4a', edge:'#8e4a32', dark:'#6e3622'},
+  ochre:{top:'#c7954c', edge:'#946b33', dark:'#735124'},
+  glass:{top:'#7d95a1', edge:'#4e626c', rib:'#3e3227', arch:'#9bb2bd'},
+  window:'#4d3d2e', windowLit:'#f1dfae',
+  park:'#a9bd6d', parkEdge:'#6f7f45', tree:'#7f9a4e', treeLight:'#96ad61', trunk:'#6d5638',
+  street:'#e4d9c4', disc:'#f7e6ac',
+  route:{taxi:'#c08a2c', bus:'#3f7a52', metro:'#a43d33', special:'#6a4b9a'},
+  fugitive:'#8f2f26', agent:'#2f6fed'
+};
+
+// One shared ground foundation for every card unless a site slope is explicitly
+// approved. Keep part footprints meeting at shared edges so foundation lines
+// join instead of reading as a hill or a step.
+const FOUNDATION_Z = 0;
+const FOUNDATION_H = 2.2;
+
+// Same 2:1-ish isometric ratios as CanvasCity.tsx (ISO_X = 0.9, ISO_Y = 0.5)
+const SCALE = 1.62, OX = 132, OY = 115;
+function iso(x, y, z = 0) {
+  return [OX + (x - y) * 0.9 * SCALE, OY + (x + y) * 0.5 * SCALE - z * SCALE];
+}
+function pstr(pts) {
+  return pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+}
+function poly2d(pts, fill, stroke = P.ink, sw = 1.0, op = 1) {
+  return `<polygon points="${pstr(pts)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" opacity="${op}"/>`;
+}
+function poly(wpts, fill, stroke = P.ink, sw = 1.0, op = 1) {
+  return poly2d(wpts.map(p => iso(p[0], p[1], p[2] || 0)), fill, stroke, sw, op);
+}
+function seg(a, b, stroke = P.ink, sw = 1.0, dash = '') {
+  const A = iso(a[0], a[1], a[2] || 0), B = iso(b[0], b[1], b[2] || 0);
+  return `<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+}
+function lerp3(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * t];
+}
+function ellipseWorld(cx, cy, rx, ry, z = 0, steps = 32, fill = 'none', stroke = P.ink, sw = 1) {
+  const pts = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    pts.push(iso(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, z));
+  }
+  return poly2d(pts, fill, stroke, sw);
+}
+
+// Site pad under each landmark study
+function sitePad(w = 88, h = 50) {
+  let s = `<rect width="260" height="175" fill="${P.paper}"/>`;
+  const x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2;
+  s += poly([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], P.pad, P.padEdge, 1.1);
+  return s;
+}
+function plaque(text) {
+  return `<g transform="translate(8,154)">
+    <rect x="0" y="0" width="${text.length * 6.5 + 14}" height="15" rx="1.5" fill="#fbf3df" stroke="${P.dark}" stroke-width="1"/>
+    <text x="${(text.length * 6.5 + 14) / 2}" y="10.8" text-anchor="middle" font-family="system-ui,sans-serif" font-size="8.5" font-weight="700" letter-spacing="1" fill="${P.dark}">${text}</text>
+  </g>`;
+}
+
+/* ------------------------------------------------------------------ *
+ * Architectural primitives — proper isometric planes & joins
+ * ------------------------------------------------------------------ */
+
+// Standard prism block (used by Current renderer, or when top is hidden)
+function rawPrism(x0, y0, w, h, z0, z1, pal, roofTop = null, sw = 1.0) {
+  const x1 = x0 + w, y1 = y0 + h;
+  let s = '';
+  // SW face (y = y1, lit) and SE face (x = x1, shaded)
+  s += poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], pal.light, P.ink, sw);
+  s += poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], pal.dark, P.ink, sw);
+  if (roofTop) {
+    s += poly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], roofTop, P.ink, sw);
+  }
+  return s;
+}
+
+// Unified Gabled Building Volume:
+// Draws the gable end wall as ONE continuous 5-sided polygon (no horizontal seam line at z1!),
+// optional stone plinth & cornice, and overhanging pitched roof planes.
+function gabledHall(x0, y0, w, h, z0, z1, rise, axis, pal, roof, opts = {}) {
+  const x1 = x0 + w, y1 = y0 + h, xm = x0 + w / 2, ym = y0 + h / 2;
+  const ov = opts.overhang ?? 1.2;
+  const plinthH = opts.plinth ?? 2.2;
+  let s = '';
+
+  if (axis === 'x') {
+    // SW side wall (rectangle) + SE gable end wall (SINGLE 5-sided pentagon — no seam at z1!)
+    s += poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], pal.light, P.ink, 1.05);
+    s += poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, ym, z1 + rise], [x1, y0, z1]], pal.dark, P.ink, 1.05);
+    if (plinthH > 0 && z0 === 0) {
+      s += poly([[x0, y1, 0], [x1, y1, 0], [x1, y1, plinthH], [x0, y1, plinthH]], pal.plinth, P.ink, 0.7);
+      s += poly([[x1, y0, 0], [x1, y1, 0], [x1, y1, plinthH], [x1, y0, plinthH]], pal.plinth, P.ink, 0.7);
+    }
+    if (opts.windowsSW) s += opts.windowsSW(x0, y1, x1, y1, z0, z1);
+    if (opts.windowsSE) s += opts.windowsSE(x1, y1, x1, y0, z0, z1, rise);
+    // Cornice line along SW eave
+    s += seg([x0, y1, z1], [x1, y1, z1], P.ink, 1.2);
+    // Roof planes with slight eave overhang: back slope first, then front slope, then bargeboard rim
+    const rx0 = x0 - ov, rx1 = x1 + ov, ry0 = y0 - ov, ry1 = y1 + ov;
+    s += poly([[rx0, ry0, z1], [rx1, ry0, z1], [rx1, ym, z1 + rise], [rx0, ym, z1 + rise]], roof.edge, P.ink, 0.95);
+    s += poly([[rx0, ym, z1 + rise], [rx1, ym, z1 + rise], [rx1, ry1, z1], [rx0, ry1, z1]], roof.top, P.ink, 1.05);
+    // Subtle roof courses & ridge highlight
+    for (let t = 0.28; t <= 0.75; t += 0.24) {
+      s += seg([rx0, ym + (ry1 - ym) * t, z1 + rise * (1 - t)], [rx1, ym + (ry1 - ym) * t, z1 + rise * (1 - t)], roof.edge, 0.55);
+    }
+    s += seg([rx0, ym, z1 + rise], [rx1, ym, z1 + rise], roof.ridge || P.paper, 0.9);
+    // Gable bargeboard (verge trim) on the SE gable end so the roof caps the wall
+    // cleanly. Suppressed for split volumes whose internal/outer ends are capped
+    // by a nearer wing; otherwise the verge tip pokes out as a black hook.
+    if (opts.verge !== false) {
+      s += seg([rx1, ry0, z1], [rx1, ym, z1 + rise], P.dark, 1.3);
+      s += seg([rx1, ym, z1 + rise], [rx1, ry1, z1], P.dark, 1.3);
+    }
+  } else {
+    // Ridge along Y: SW wall is the 5-sided gable end; SE wall is the side wall
+    s += poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], pal.dark, P.ink, 1.05);
+    s += poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [xm, y1, z1 + rise], [x0, y1, z1]], pal.light, P.ink, 1.05);
+    if (plinthH > 0 && z0 === 0) {
+      s += poly([[x0, y1, 0], [x1, y1, 0], [x1, y1, plinthH], [x0, y1, plinthH]], pal.plinth, P.ink, 0.7);
+      s += poly([[x1, y0, 0], [x1, y1, 0], [x1, y1, plinthH], [x1, y0, plinthH]], pal.plinth, P.ink, 0.7);
+    }
+    if (opts.windowsSW) s += opts.windowsSW(x0, y1, x1, y1, z0, z1, rise);
+    if (opts.windowsSE) s += opts.windowsSE(x1, y1, x1, y0, z0, z1);
+    const rx0 = x0 - ov, rx1 = x1 + ov, ry0 = y0 - ov, ry1 = y1 + ov;
+    s += poly([[rx0, ry0, z1], [xm, ry0, z1 + rise], [xm, ry1, z1 + rise], [rx0, ry1, z1]], roof.top, P.ink, 0.95);
+    s += poly([[xm, ry0, z1 + rise], [rx1, ry0, z1], [rx1, ry1, z1], [xm, ry1, z1 + rise]], roof.edge, P.ink, 1.05);
+    s += seg([rx0, ry1, z1], [xm, ry1, z1 + rise], P.dark, 1.3);
+    s += seg([xm, ry1, z1 + rise], [rx1, ry1, z1], P.dark, 1.3);
+  }
+  return s;
+}
+
+// Unified Hipped-Roof Building Volume (correct painter's order: back slopes -> side hip -> front slope)
+function hippedHall(x0, y0, w, h, z0, z1, rise, pal, roof, opts = {}) {
+  const x1 = x0 + w, y1 = y0 + h, ym = y0 + h / 2;
+  const ov = opts.overhang ?? 1.3;
+  const plinthH = opts.plinth ?? 2.4;
+  let s = '';
+
+  // Walls
+  s += poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], pal.light, P.ink, 1.05);
+  s += poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], pal.dark, P.ink, 1.05);
+  if (plinthH > 0 && z0 === 0) {
+    s += poly([[x0, y1, 0], [x1, y1, 0], [x1, y1, plinthH], [x0, y1, plinthH]], pal.plinth, P.ink, 0.7);
+    s += poly([[x1, y0, 0], [x1, y1, 0], [x1, y1, plinthH], [x1, y0, plinthH]], pal.plinth, P.ink, 0.7);
+  }
+  if (opts.windowsSW) s += opts.windowsSW(x0, y1, x1, y1, z0, z1);
+  if (opts.windowsSE) s += opts.windowsSE(x1, y1, x1, y0, z0, z1);
+
+  // Moulded cornice band at eaves
+  const c0 = z1 - 1.1;
+  s += poly([[x0 - 0.5, y1 + 0.5, c0], [x1 + 0.5, y1 + 0.5, c0], [x1 + 0.5, y1 + 0.5, z1], [x0 - 0.5, y1 + 0.5, z1]], pal.mid, P.ink, 0.75);
+  s += poly([[x1 + 0.5, y0 - 0.5, c0], [x1 + 0.5, y1 + 0.5, c0], [x1 + 0.5, y1 + 0.5, z1], [x1 + 0.5, y0 - 0.5, z1]], pal.dark, P.ink, 0.75);
+
+  // Hipped roof with overhang (drawn back-to-front so back slopes NEVER paint over front slopes!)
+  const rx0 = x0 - ov, rx1 = x1 + ov, ry0 = y0 - ov, ry1 = y1 + ov;
+  const inset = Math.min(rx1 - rx0, ry1 - ry0) * 0.45;
+  const ra = [rx0 + inset, ym, z1 + rise];
+  const rb = [rx1 - inset, ym, z1 + rise];
+  // 1. Back-left and back-right slopes (farthest)
+  s += poly([[rx0, ry0, z1], [rx1, ry0, z1], rb, ra], roof.edge, P.ink, 0.9);
+  s += poly([[rx0, ry0, z1], ra, [rx0, ry1, z1]], roof.top, P.ink, 0.9);
+  // 2. Front-left main slope and front-right hip triangle (nearest)
+  s += poly([ra, rb, [rx1, ry1, z1], [rx0, ry1, z1]], roof.top, P.ink, 1.05);
+  s += poly([rb, [rx1, ry0, z1], [rx1, ry1, z1]], roof.edge, P.ink, 1.05);
+  // Subtle slate courses on front slope + ridge cresting
+  for (let t = 0.33; t <= 0.7; t += 0.33) {
+    const L = lerp3(ra, [rx0, ry1, z1], t), R = lerp3(rb, [rx1, ry1, z1], t);
+    s += seg(L, R, roof.edge, 0.55);
+  }
+  s += seg(ra, rb, roof.ridge || P.paper, 1.0);
+  return s;
+}
+
+// Roof-straddling Turret / Clock Tower:
+// Instead of cutting a flat V-base at z0=baseZ across the front roof slope,
+// its base sits on a saddle that matches the exact height of the pitched roof at y=ty0, ym, ty1!
+function saddleTower(cx, cy, tw, td, eaveZ, roofRise, hallHalfD, towerZ, pal, roof, opts = {}) {
+  const x0 = cx - tw / 2, x1 = cx + tw / 2;
+  const y0 = cy - td / 2, y1 = cy + td / 2;
+  const zRidge = eaveZ + roofRise;
+  const zFront = eaveZ + roofRise * (1 - (td / 2) / hallHalfD);
+  const zBack  = eaveZ + roofRise * (1 - (td / 2) / hallHalfD);
+  let s = '';
+
+  // Lead/stone flashing apron where the tower straddles the ridge
+  s += seg([x0, y1, zFront], [x1, y1, zFront], P.dark, 1.2);
+  s += seg([x1, y1, zFront], [x1, cy, zRidge], P.dark, 1.2);
+  s += seg([x1, cy, zRidge], [x1, y0, zBack], P.dark, 1.2);
+
+  // SW front face rises from zFront (where it meets the front roof slope) to towerZ
+  s += poly([[x0, y1, zFront], [x1, y1, zFront], [x1, y1, towerZ], [x0, y1, towerZ]], pal.light, P.ink, 1.0);
+  // SE side face straddles the ridge: 5-sided polygon hugging (y0,zBack)->(cy,zRidge)->(y1,zFront)!
+  s += poly([
+    [x1, y0, zBack],
+    [x1, cy, zRidge],
+    [x1, y1, zFront],
+    [x1, y1, towerZ],
+    [x1, y0, towerZ]
+  ], pal.dark, P.ink, 1.0);
+
+  // Stringcourse band on the tower shaft
+  const bandZ = zRidge + (towerZ - zRidge) * 0.32;
+  s += seg([x0, y1, bandZ], [x1, y1, bandZ], P.ink, 0.8);
+  s += seg([x1, y0, bandZ], [x1, y1, bandZ], P.ink, 0.8);
+
+  if (opts.belfry) {
+    s += isoArchedWindows(x0, y1, x1, y1, bandZ + 1.2, towerZ - 2.2, 2, P.window);
+    s += isoArchedWindows(x1, y1, x1, y0, bandZ + 1.2, towerZ - 2.2, 2, P.window);
+  }
+  if (opts.clockZ) {
+    s += isoClock(cx, y1, opts.clockZ, opts.clockR || 2.8, 'sw');
+    s += isoClock(x1, cy, opts.clockZ, (opts.clockR || 2.8) * 0.9, 'se');
+  }
+
+  // Cornice rim at top of tower
+  s += poly([[x0 - 0.4, y1 + 0.4, towerZ - 1], [x1 + 0.4, y1 + 0.4, towerZ - 1], [x1 + 0.4, y1 + 0.4, towerZ], [x0 - 0.4, y1 + 0.4, towerZ]], pal.mid, P.ink, 0.8);
+  s += poly([[x1 + 0.4, y0 - 0.4, towerZ - 1], [x1 + 0.4, y1 + 0.4, towerZ - 1], [x1 + 0.4, y1 + 0.4, towerZ], [x1 + 0.4, y0 - 0.4, towerZ]], pal.dark, P.ink, 0.8);
+
+  // Spire or cupola roof
+  if (opts.cap === 'cupola') {
+    s += cupolaCap(cx, cy, tw + 0.8, towerZ, opts.spireH || 12, pal, roof);
+  } else {
+    s += spireCap(cx, cy, (tw + 1.0) / 2, towerZ, opts.spireH || 11, roof, opts.cross);
+  }
+  return s;
+}
+
+// Isometric windows properly skewed onto any wall plane (A -> B horizontally, z0 -> z1 vertically)
+function isoWindowGrid(xA, yA, xB, yB, z0, z1, cols, rows, col = P.window, arched = false) {
+  let s = '';
+  const A = [xA, yA, 0], B = [xB, yB, 0];
+  for (let r = 0; r < rows; r++) {
+    const v0 = 0.18 + (r / rows) * 0.68;
+    const v1 = v0 + (0.68 / rows) * 0.62;
+    const zb = z0 + (z1 - z0) * v0;
+    const zt = z0 + (z1 - z0) * v1;
+    for (let c = 0; c < cols; c++) {
+      const u0 = 0.08 + ((c + 0.18) / cols) * 0.84;
+      const u1 = u0 + (0.84 / cols) * 0.55;
+      const p0 = [A[0] + (B[0] - A[0]) * u0, A[1] + (B[1] - A[1]) * u0];
+      const p1 = [A[0] + (B[0] - A[0]) * u1, A[1] + (B[1] - A[1]) * u1];
+      const pm = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+      if (arched && r === rows - 1) {
+        const archZ = zt + (zt - zb) * 0.32;
+        s += poly([
+          [p0[0], p0[1], zb],
+          [p1[0], p1[1], zb],
+          [p1[0], p1[1], zt],
+          [pm[0], pm[1], archZ],
+          [p0[0], p0[1], zt]
+        ], col, P.ink, 0.45);
+      } else {
+        s += poly([
+          [p0[0], p0[1], zb],
+          [p1[0], p1[1], zb],
+          [p1[0], p1[1], zt],
+          [p0[0], p0[1], zt]
+        ], col, P.ink, 0.45);
+      }
+    }
+  }
+  return s;
+}
+
+function isoArchedWindows(xA, yA, xB, yB, z0, z1, cols, col = P.window) {
+  return isoWindowGrid(xA, yA, xB, yB, z0, z1, cols, 1, col, true);
+}
+
+// Isometric clock face skewed onto the SW or SE wall plane
+function isoClock(x, y, z, r, face = 'sw') {
+  const pts = [];
+  const steps = 20;
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const dx = Math.cos(a) * r;
+    const dz = Math.sin(a) * r;
+    if (face === 'sw') pts.push(iso(x + dx, y, z + dz));
+    else pts.push(iso(x, y - dx, z + dz));
+  }
+  const c = iso(x, y, z);
+  const top = iso(x, y, z + r * 0.65);
+  const side = face === 'sw' ? iso(x + r * 0.5, y, z) : iso(x, y - r * 0.5, z);
+  return poly2d(pts, '#fbf3df', P.dark, 0.95) +
+    `<line x1="${c[0].toFixed(1)}" y1="${c[1].toFixed(1)}" x2="${top[0].toFixed(1)}" y2="${top[1].toFixed(1)}" stroke="${P.dark}" stroke-width="0.9" stroke-linecap="round"/>` +
+    `<line x1="${c[0].toFixed(1)}" y1="${c[1].toFixed(1)}" x2="${side[0].toFixed(1)}" y2="${side[1].toFixed(1)}" stroke="${P.dark}" stroke-width="0.8" stroke-linecap="round"/>`;
+}
+
+// Faceted spire with optional corner pinnacles and finial
+function spireCap(cx, cy, half, baseZ, height, roof, cross = false, pinnacles = false, pal = P.stone) {
+  let s = '';
+  const a = [cx - half, cy - half, baseZ];
+  const b = [cx + half, cy - half, baseZ];
+  const c = [cx + half, cy + half, baseZ];
+  const d = [cx - half, cy + half, baseZ];
+  const xm = [cx, cy + half, baseZ];
+  const ym = [cx + half, cy, baseZ];
+  const apex = [cx, cy, baseZ + height];
+  // 4 faceted triangles around the front-left and front-right visible faces for an octagonal feel
+  s += poly([d, xm, apex], roof.top, P.ink, 0.95);
+  s += poly([xm, c, apex], roof.edge, P.ink, 0.95);
+  s += poly([c, ym, apex], roof.edge, P.ink, 0.95);
+  s += poly([ym, b, apex], roof.dark || roof.edge, P.ink, 0.95);
+  if (pinnacles) {
+    const pw = 1.8, ph = 3.6;
+    for (const [px, py] of [[cx - half + 0.6, cy + half - 0.6], [cx + half - 0.6, cy + half - 0.6], [cx + half - 0.6, cy - half + 0.6]]) {
+      s += rawPrism(px - pw / 2, py - pw / 2, pw, pw, baseZ, baseZ + ph, pal, roof.edge, 0.65);
+    }
+  }
+  const top = iso(cx, cy, baseZ + height);
+  const tip = iso(cx, cy, baseZ + height + (cross ? 5.5 : 3.5));
+  s += `<line x1="${top[0].toFixed(1)}" y1="${top[1].toFixed(1)}" x2="${tip[0].toFixed(1)}" y2="${tip[1].toFixed(1)}" stroke="${P.dark}" stroke-width="1.15" stroke-linecap="round"/>`;
+  if (cross) {
+    const crY = top[1] + (tip[1] - top[1]) * 0.62;
+    s += `<line x1="${(tip[0] - 2.8).toFixed(1)}" y1="${crY.toFixed(1)}" x2="${(tip[0] + 2.8).toFixed(1)}" y2="${crY.toFixed(1)}" stroke="${P.dark}" stroke-width="1.05" stroke-linecap="round"/>`;
+  }
+  return s;
+}
+
+// Faceted roof cap with a rectangular base (hip roof), optional cross/pinnacles.
+// hx/hy are the half extents; use when the volume footprint is not square.
+function spireCapRect(cx, cy, hx, hy, baseZ, height, roof, cross = false, pinnacles = false, pal = P.stone) {
+  let s = '';
+  const b = [cx + hx, cy - hy, baseZ];
+  const c = [cx + hx, cy + hy, baseZ];
+  const d = [cx - hx, cy + hy, baseZ];
+  const xm = [cx, cy + hy, baseZ];
+  const ym = [cx + hx, cy, baseZ];
+  const apex = [cx, cy, baseZ + height];
+  s += poly([d, xm, apex], roof.top, P.ink, 0.95);
+  s += poly([xm, c, apex], roof.edge, P.ink, 0.95);
+  s += poly([c, ym, apex], roof.edge, P.ink, 0.95);
+  s += poly([ym, b, apex], roof.dark || roof.edge, P.ink, 0.95);
+  if (pinnacles) {
+    const pw = 1.8, ph = 3.6;
+    for (const [px, py] of [
+      [cx - hx + 0.6, cy + hy - 0.6],
+      [cx + hx - 0.6, cy + hy - 0.6],
+      [cx + hx - 0.6, cy - hy + 0.6],
+    ]) {
+      s += rawPrism(px - pw / 2, py - pw / 2, pw, pw, baseZ, baseZ + ph, pal, roof.edge, 0.65);
+    }
+  }
+  const top = iso(cx, cy, baseZ + height);
+  const tip = iso(cx, cy, baseZ + height + (cross ? 5.5 : 3.5));
+  s += `<line x1="${top[0].toFixed(1)}" y1="${top[1].toFixed(1)}" x2="${tip[0].toFixed(1)}" y2="${tip[1].toFixed(1)}" stroke="${P.dark}" stroke-width="1.15" stroke-linecap="round"/>`;
+  if (cross) {
+    const crY = top[1] + (tip[1] - top[1]) * 0.62;
+    s += `<line x1="${(tip[0] - 2.8).toFixed(1)}" y1="${crY.toFixed(1)}" x2="${(tip[0] + 2.8).toFixed(1)}" y2="${crY.toFixed(1)}" stroke="${P.dark}" stroke-width="1.05" stroke-linecap="round"/>`;
+  }
+  return s;
+}
+
+// Stepped mansard + lantern cupola cap (for civic buildings)
+function cupolaCap(cx, cy, w, baseZ, totalH, pal, roof) {
+  const h0 = w / 2, h1 = w * 0.34, z1 = baseZ + totalH * 0.42;
+  let s = '';
+  // Mansard lower stage
+  s += poly([[cx - h0, cy + h0, baseZ], [cx + h0, cy + h0, baseZ], [cx + h1, cy + h1, z1], [cx - h1, cy + h1, z1]], roof.top, P.ink, 0.95);
+  s += poly([[cx + h0, cy - h0, baseZ], [cx + h0, cy + h0, baseZ], [cx + h1, cy + h1, z1], [cx + h1, cy - h1, z1]], roof.edge, P.ink, 0.95);
+  // Open lantern stage
+  const lw = w * 0.52, z2 = baseZ + totalH * 0.72;
+  s += rawPrism(cx - lw / 2, cy - lw / 2, lw, lw, z1, z2, pal, roof.edge, 0.85);
+  s += isoArchedWindows(cx - lw / 2, cy + lw / 2, cx + lw / 2, cy + lw / 2, z1 + 0.4, z2 - 0.4, 1, P.window);
+  s += spireCap(cx, cy, lw / 2 + 0.5, z2, totalH * 0.36, roof, false);
+  return s;
+}
+
+// Classical Portico whose gabled roof pitches back into the main facade
+function classicalPortico(cx, yFront, w, d, z0, z1, pedRise, cols, pal, roof) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, y1 = yFront + d;
+  let s = '';
+  // Stone stair apron at base
+  const stepH = 2.4, stepD = 2.4;
+  s += rawPrism(x0 - 1, yFront, w + 2, d + stepD, 0, stepH, { light: pal.mid, dark: pal.plinth }, pal.light, 0.8);
+  // Dark recessed porch shadow behind columns
+  s += poly([[x0 + 1, y1 - 0.8, stepH], [x1 - 1, y1 - 0.8, stepH], [x1 - 1, y1 - 0.8, z1 - 1.8], [x0 + 1, y1 - 0.8, z1 - 1.8]], P.window, P.ink, 0.6);
+  // Side cheek wall of portico (SE face)
+  s += poly([[x1, yFront, stepH], [x1, y1, stepH], [x1, y1, z1], [x1, yFront, z1]], pal.dark, P.ink, 0.95);
+  // Columns along SW front
+  const colW = (w / cols) * 0.34;
+  for (let i = 0; i < cols; i++) {
+    const u = (i + 0.5) / cols;
+    const colX = x0 + 1.2 + u * (w - 2.4) - colW / 2;
+    s += rawPrism(colX, y1 - 1.1, colW, 1.1, stepH, z1 - 1.6, pal, null, 0.75);
+  }
+  // Entablature frieze + pediment triangle (one continuous architectural front)
+  s += poly([[x0 - 0.5, y1, z1 - 1.8], [x1 + 0.5, y1, z1 - 1.8], [x1 + 0.5, y1, z1], [x0 - 0.5, y1, z1]], pal.light, P.ink, 0.9);
+  // Pediment roof slope pitching back into the main wall (yFront -> y1)
+  s += poly([[cx, yFront, z1 + pedRise], [x1 + 0.8, yFront, z1], [x1 + 0.8, y1 + 0.5, z1], [cx, y1 + 0.5, z1 + pedRise]], roof.edge, P.ink, 0.95);
+  s += poly([[x0 - 0.8, yFront, z1], [cx, yFront, z1 + pedRise], [cx, y1 + 0.5, z1 + pedRise], [x0 - 0.8, y1 + 0.5, z1]], roof.top, P.ink, 0.95);
+  // Recessed tympanum triangle on the front face
+  s += poly([[x0 - 0.6, y1 + 0.4, z1], [x1 + 0.6, y1 + 0.4, z1], [cx, y1 + 0.4, z1 + pedRise]], pal.light, P.dark, 1.1);
+  s += poly([[x0 + 1.8, y1 + 0.45, z1 + 0.8], [x1 - 1.8, y1 + 0.45, z1 + 0.8], [cx, y1 + 0.45, z1 + pedRise - 1.1]], pal.mid, P.ink, 0.7);
+  return s;
+}
+
+// Arched windows projected onto the curved visible face of a cylinderWorld
+// drum. theta=90deg is the near/front of the ellipse; x+y (depth) peaks there.
+function cylinderArchedWindows(cx, cy, r, z0, z1, count, col = P.window) {
+  const rho = r / Math.SQRT2;
+  const at = (th, z) => [cx + rho * Math.cos(th - Math.PI / 4), cy + rho * Math.sin(th - Math.PI / 4), z];
+  let s = '';
+  for (let i = 0; i < count; i++) {
+    const th = (0.18 + ((i + 0.5) / count) * 0.64) * Math.PI;
+    const d = (0.30 * Math.PI) / count;
+    const zt = z1 - (z1 - z0) * 0.2;
+    s += poly([
+      at(th - d, z0), at(th + d, z0), at(th + d, zt), at(th, z1), at(th - d, zt)
+    ], col, P.ink, 0.45);
+  }
+  return s;
+}
+
+// Round drum seat on a pitched hip ridge: the bottom edge is a saddle chevron
+// that follows the roof surface (highest at the ridge sides, lowest at front
+// centre), closed by a stone collar ring. Without it a drum melts into the roof.
+function drumSaddle(cx, cy, r, ridgeZ, slopeDrop, collarZ, pal) {
+  const steps = 24;
+  const bottom = [], top = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = (Math.PI * i) / steps;
+    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+    bottom.push([x, y, ridgeZ - slopeDrop * (y - cy)]);
+    top.push([x, y, collarZ]);
+  }
+  // Shaded stone skirt with no full outline: a filled ellipse here would read as
+  // a detached cream saucer. Only the roof-intersection chevron is flashed, and
+  // the collar is a thin stroked rim.
+  let s = poly([...bottom, ...[...top].reverse()], pal.dark, 'none', 0.9);
+  for (let i = 1; i <= steps; i++) s += seg(bottom[i - 1], bottom[i], P.dark, 1.0);
+  const cc = iso(cx, cy, collarZ);
+  s += `<ellipse cx="${cc[0].toFixed(2)}" cy="${cc[1].toFixed(2)}" rx="${((r + 0.8) * 0.9 * SCALE).toFixed(2)}" ry="${((r + 0.8) * 0.5 * SCALE).toFixed(2)}" fill="none" stroke="${P.ink}" stroke-width="0.9"/>`;
+  return s;
+}
+
+// Text skewed onto a front (y = const) wall plane: local +x follows world +x
+// (screen slope 0.5/0.9), local +y stays screen-vertical (world -z).
+function skewedWallText(text, xStart, yFace, zBaseline, fontSize, fill = P.dark) {
+  const q = iso(xStart, yFace, zBaseline);
+  return `<g transform="matrix(1,0.556,0,1,${q[0].toFixed(2)},${q[1].toFixed(2)})"><text x="0" y="0" font-family="Georgia,serif" font-weight="700" font-size="${fontSize}" letter-spacing="0.25" fill="${fill}">${text}</text></g>`;
+}
+
+// A real 3D theatre marquee: sloped top, tall fascia with a lit sign, lamps and
+// the rods that tie it back to the portico lintel (never a floating 2D quad).
+function marqueeCanopy(x0, x1, yBack, yFront, zBack, zFront, pal) {
+  const zLow = zFront - 4.2;
+  const yFace = yFront + 0.02;
+  let s = '';
+  // Sloped top plane with seams so it reads as a canopy roof, not a flat slab.
+  s += poly([[x0, yBack, zBack], [x1, yBack, zBack], [x1, yFront, zFront], [x0, yFront, zFront]], pal.top, P.ink, 0.9);
+  for (let i = 1; i < 6; i++) {
+    const rx = x0 + ((x1 - x0) * i) / 6;
+    s += seg([rx, yBack, zBack], [rx, yFront, zFront], pal.edge, 0.55);
+  }
+  // Tall front fascia carrying the lit sign.
+  s += poly([[x0, yFront, zFront], [x1, yFront, zFront], [x1, yFront, zLow], [x0, yFront, zLow]], pal.edge, P.ink, 0.9);
+  s += poly([[x0, yBack, zBack], [x0, yFront, zFront], [x0, yFront, zLow], [x0, yBack, zBack - 4.2]], pal.dark || pal.edge, P.ink, 0.85);
+  s += poly([[x1, yBack, zBack], [x1, yFront, zFront], [x1, yFront, zLow], [x1, yBack, zBack - 4.2]], pal.edge, P.ink, 0.85);
+  // Cream sign panel with real lettering: its name is what makes the brown
+  // element unambiguously a theatre marquee.
+  s += poly([[x0 + 1, yFace, zFront - 0.3], [x1 - 1, yFace, zFront - 0.3],
+             [x1 - 1, yFace, zLow + 0.55], [x0 + 1, yFace, zLow + 0.55]], '#fbf3df', P.dark, 0.7);
+  s += skewedWallText('THEATRE', x0 + 3.2, yFace + 0.01, zLow + 1.05, 4.0);
+  // Rods from the canopy back corners up to the portico lintel.
+  for (const rx of [x0 + 1, x1 - 1]) {
+    s += seg([rx, yBack, zBack], [rx, yBack, 12.2], P.dark, 0.9);
+  }
+  // Bulb row along the lower edge of the fascia.
+  const lamps = 12;
+  for (let i = 0; i < lamps; i++) {
+    const c = iso(x0 + 1 + (i + 0.5) * ((x1 - x0 - 2) / lamps), yFace, zLow - 0.05);
+    s += `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="0.9" fill="${P.windowLit}" stroke="${P.dark}" stroke-width="0.4"/>`;
+  }
+  return s;
+}
+
+const cards = [];
+
+/* ================================================================== *
+ * CARD 1 — TOWN HALL
+ * ================================================================== */
+function townHallCurrent() {
+  // Exact CanvasCity.tsx drawTownHall proportions & call order:
+  // baseW=68, baseH=34, baseZ=18, roofRise=11, towerW=15, towerZ=44, spireZ=52
+  // Notice how CanvasCity draws the tower from z0=18 ON TOP of the hip roof (which reaches z=29)!
+  let s = sitePad(88, 52);
+  s += rawPrism(-34, -17, 68, 34, 0, 18, P.stone, P.slate.edge, 1.0);
+  s += isoWindowGrid(-34, 17, 34, 17, 0, 18, 3, 2, P.window, false);
+  s += isoWindowGrid(34, 17, 34, -17, 0, 18, 3, 2, P.window, false);
+  // Hip roof (z=18..29)
+  const ra = [-17, 0, 29], rb = [17, 0, 29];
+  s += poly([[-34, -17, 18], [34, -17, 18], rb, ra], P.slate.top, P.ink, 1.0);
+  s += poly([[-34, -17, 18], ra, [-34, 17, 18]], P.slate.top, P.ink, 1.0);
+  s += poly([[34, -17, 18], [34, 17, 18], rb], P.slate.edge, P.ink, 1.0);
+  s += poly([ra, rb, [34, 17, 18], [-34, 17, 18]], P.slate.edge, P.ink, 1.0);
+  // Tower drawn from z0=18 (eaves!) over the z=29 roof ridge -> floating V-cut across the roof!
+  s += rawPrism(-7.5, -7.5, 15, 15, 18, 44, P.stone, P.slate.top, 1.0);
+  s += isoWindowGrid(-7.5, 7.5, 7.5, 7.5, 18, 44, 2, 2, P.window, false);
+  s += isoClock(0, 7.5, 36, 3.2, 'sw');
+  s += spireCap(0, 0, 7.5, 44, 8, P.slate, false);
+  // Portico drawn as a flat box + floating triangle
+  s += rawPrism(-14, 17, 28, 6, 0, 14, P.stone, P.stone.light, 1.0);
+  s += poly([[-14, 23, 14], [14, 23, 14], [0, 23, 21]], P.slate.top, P.ink, 1.0);
+  s += plaque('TOWN HALL');
+  return s;
+}
+
+function townHallStudyA() {
+  // Study A: Ridge-straddling clock tower (saddle join) + arched civic windows + roofed portico
+  let s = sitePad(88, 52);
+  s += hippedHall(-34, -17, 68, 34, 0, 18, 11, P.stone, P.slate, {
+    windowsSW: (x0, y0, x1, y1, z0, z1) =>
+      isoWindowGrid(x0, y0, -14, y1, z0 + 2, z1 - 1, 2, 2, P.window, true) +
+      isoWindowGrid(14, y0, x1, y1, z0 + 2, z1 - 1, 2, 2, P.window, true),
+    windowsSE: (x0, y0, x1, y1, z0, z1) =>
+      isoWindowGrid(x0, y0, x1, y1, z0 + 2, z1 - 1, 4, 2, P.window, true),
+  });
+  // Clock tower straddles the ridge at z=29..24.2 via a saddle polygon — never cuts below the roof!
+  s += saddleTower(0, 0, 15, 15, 18, 11, 17, 45, P.stone, P.slate, {
+    belfry: true, clockZ: 38.5, clockR: 3.1, spireH: 12
+  });
+  // Portico with stairs, columns, entablature, and gabled pediment pitching back into the roof
+  s += classicalPortico(0, 17, 26, 5.5, 0, 15.5, 6.5, 4, P.stone, P.slate);
+  s += plaque('TOWN HALL');
+  return s;
+}
+
+function townHallStudyB() {
+  // Study B: Central front pavilion rises continuously into the clock tower + domed copper cupola
+  let s = sitePad(88, 52);
+  s += hippedHall(-34, -16, 68, 32, 0, 18, 10.5, P.stone, P.slate, {
+    windowsSW: (x0, y0, x1, y1, z0, z1) =>
+      isoWindowGrid(x0, y0, -12, y1, z0 + 2, z1 - 1, 2, 2, P.window, true) +
+      isoWindowGrid(12, y0, x1, y1, z0 + 2, z1 - 1, 2, 2, P.window, true),
+    windowsSE: (x0, y0, x1, y1, z0, z1) =>
+      isoWindowGrid(x0, y0, x1, y1, z0 + 2, z1 - 1, 4, 2, P.window, true),
+  });
+  // Saddle clock tower with stepped mansard & copper lantern cupola
+  s += saddleTower(0, 0, 15, 15, 18, 10.5, 16, 42, P.stone, P.copper, {
+    belfry: true, clockZ: 36, clockR: 3.0, cap: 'cupola', spireH: 14
+  });
+  // Projecting central pavilion (flush from ground to roof ridge)
+  s += gabledHall(-12, 13, 24, 6, 0, 18, 7.5, 'y', P.stone, P.slate, {
+    overhang: 1.0,
+    windowsSW: (x0, y0, x1, y1, z0, z1) =>
+      isoArchedWindows(x0 + 2, y0, x1 - 2, y1, 2.5, 10.5, 3, P.window) +
+      isoWindowGrid(x0 + 2, y0, x1 - 2, y1, 11, 16.5, 3, 1, P.window, false)
+  });
+  s += plaque('TOWN HALL');
+  return s;
+}
+
+cards.push({
+  title: '1. Town Hall — fixing the floating roof-tower join',
+  why: 'In the live renderer (left), the clock tower is drawn down to z = 18 on top of a hip roof that rises to z = 29, so its bottom V-edges slice across the front roof slope like a pasted box.',
+  current: townHallCurrent(),
+  study: townHallStudyA(),
+  second: townHallStudyB(),
+  currentLabel: 'Current (Live)',
+  studyLabel: 'Study A · Saddle Tower + Portico',
+  secondLabel: 'Study B · Pavilion + Cupola',
+  capCurrent: 'Tower prism drawn down to eaves height (z = 18) over the sloped roof; portico is a flat box with a floating triangle.',
+  capStudy: 'Tower straddles the roof ridge on a sloped saddle (never cuts below the ridge); portico has stone steps, columns and a gabled pediment roof.',
+  capSecond: 'Full-height front pavilion tied into the main roof, with a stepped mansard and copper lantern cupola on the clock tower.'
+});
+
+/* ================================================================== *
+ * CARD 2 — CATHEDRAL
+ * ================================================================== */
+function cathedralCurrent() {
+  // Exact CanvasCity.tsx drawCathedral:
+  // naveW=70 (-35..35), naveH=34 (-17..17), naveZ=18, roofRise=13
+  // towerW=16 at towerX=27 (19..35, -8..8), drawn from z0=0 ON TOP of the nave roof!
+  let s = sitePad(90, 52);
+  s += rawPrism(-35, -17, 70, 34, 0, 18, P.stone, P.slate.edge, 1.0);
+  s += isoWindowGrid(-35, 17, 35, 17, 0, 18, 3, 2, P.window, false);
+  // Gable roof with horizontal seam line at z=18 on the SE gable wall
+  s += poly([[-35, -17, 18], [35, -17, 18], [35, 0, 31], [-35, 0, 31]], P.slate.top, P.ink, 1.0);
+  s += poly([[-35, 0, 31], [35, 0, 31], [35, 17, 18], [-35, 17, 18]], P.slate.edge, P.ink, 1.0);
+  s += poly([[35, -17, 18], [35, 17, 18], [35, 0, 31]], P.stone.mid, P.ink, 1.0);
+  for (let i = 0; i < 6; i++) {
+    const bx = -29 + (i * 58) / 5;
+    s += seg([bx, 17, 0], [bx, 17, 18], P.ink, 0.9);
+  }
+  const rc = iso(0, 17, 11);
+  s += `<circle cx="${rc[0].toFixed(1)}" cy="${rc[1].toFixed(1)}" r="4.5" fill="${P.window}" stroke="#8a4b34" stroke-width="1"/>`;
+  // Bug in live code: tower (-8..8 in y) drawn from z0=0 over the nave (-17..17 in y)!
+  s += rawPrism(19, -8, 16, 16, 0, 44, P.stone, P.slate.top, 1.0);
+  s += spireCap(27, 0, 8, 44, 18, P.slate, true);
+  s += plaque('CATHEDRAL');
+  return s;
+}
+
+// Stained-glass Rose Window with radial stone tracery skewed onto SW or SE wall
+function isoRose(x, y, z, r, face = 'sw') {
+  const pts = [], inner = [], steps = 20;
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+    pts.push(face === 'sw' ? iso(x + dx, y, z + dz) : iso(x, y - dx, z + dz));
+    inner.push(face === 'sw' ? iso(x + dx * 0.45, y, z + dz * 0.45) : iso(x, y - dx * 0.45, z + dz * 0.45));
+  }
+  let s = poly2d(pts, P.window, '#8a4b34', 1.1);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+    const A = iso(x, y, z);
+    const B = face === 'sw' ? iso(x + dx, y, z + dz) : iso(x, y - dx, z + dz);
+    s += `<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="${P.stone.mid}" stroke-width="0.65"/>`;
+  }
+  s += poly2d(inner, '#8f2f26', P.stone.mid, 0.7);
+  return s;
+}
+
+function cathedralStudyA() {
+  // Study A: Nave + flush east-end Sanctuary & Bell Tower (front wall y=16 is 100% continuous from x=-36 to x=34!)
+  let s = sitePad(90, 52);
+  // Nave runs x=-36..18, y=-16..16
+  s += gabledHall(-36, -16, 54, 32, 0, 18, 13, 'x', P.stone, P.slate, {
+    windowsSW: (x0, y0, x1, y1, z0, z1) =>
+      isoArchedWindows(x0 + 3, y0, x1 - 3, y1, 4.5, 15.5, 4, P.window) +
+      isoRose(-9, y0, 12.2, 3.5, 'sw')
+  });
+  // 3D stepped stone buttresses along the nave SW wall
+  for (const bx of [-33, -21, 1, 13]) {
+    s += rawPrism(bx, 16, 2.2, 2.0, 0, 14.5, P.warm, P.slate.edge, 0.75);
+  }
+  // East crossing/tower base (x=18..34, y=-16..16, z=0..18) is FLUSH with the nave walls (y=-16..16) — zero roof-cutting seam!
+  s += gabledHall(17.5, -16, 16.5, 32, 0, 18, 13, 'x', P.stone, P.slate, {
+    overhang: 1.1,
+    windowsSW: (x0, y0, x1, y1) => isoArchedWindows(x0 + 2.5, y0, x1 - 2.5, y1, 4.5, 15.5, 2, P.window),
+    windowsSE: (x0, y0, x1, y1) =>
+      isoArchedWindows(x0, 11, x1, -11, 4, 15.5, 3, P.window) +
+      isoRose(x0, 0, 22.5, 3.2, 'se')
+  });
+  // Bell-tower shaft straddles the east roof ridge cleanly via saddleTower (z=24..42) + tall spire with pinnacles & cross
+  s += saddleTower(25.5, 0, 15, 16, 18, 13, 16, 41, P.stone, P.slate, {
+    belfry: true, spireH: 18, cross: true
+  });
+  s += plaque('CATHEDRAL');
+  return s;
+}
+
+function cathedralStudyB() {
+  // Study B: Cruciform Cathedral — Nave + South Transept Gable (drawn BEFORE crossing spire) + Crossing Tower at Ridge
+  let s = sitePad(90, 52);
+  // Full nave with continuous pentagonal east gable end (including stained-glass rose window + lancets)
+  s += gabledHall(-35, -15, 70, 30, 0, 18, 13, 'x', P.stone, P.slate, {
+    windowsSW: (x0, y0, x1, y1, z0, z1) =>
+      isoArchedWindows(-33, y0, -11, y1, 4.5, 15.5, 3, P.window) +
+      isoArchedWindows(13, y0, 33, y1, 4.5, 15.5, 2, P.window),
+    windowsSE: (x0, y0, x1, y1, z0, z1, rise) =>
+      isoArchedWindows(x0, 11, x1, -11, 4, 15, 3, P.window) +
+      isoRose(x0, 0, 22.5, 3.2, 'se')
+  });
+  // Buttresses along nave
+  for (const bx of [-32, -21, 14, 29]) {
+    s += rawPrism(bx, 15, 2.0, 2.0, 0, 14.5, P.warm, P.slate.edge, 0.7);
+  }
+  // Projecting south transept gable (x=-8..12, y=12..21) drawn BEFORE the crossing tower so its roof meets the crossing
+  s += gabledHall(-8, 12, 20, 8.5, 0, 18, 11, 'y', P.stone, P.slate, {
+    overhang: 1.0,
+    windowsSW: (x0, y0, x1, y1) =>
+      isoArchedWindows(x0 + 4.5, y0, x1 - 4.5, y1, 0.5, 10.5, 1, P.window) +
+      isoRose(2, y0, 15.5, 3.3, 'sw')
+  });
+  // Crossing tower emerges above the roof intersection (eaveZ=23 so its base sits ABOVE the transept ridge!)
+  s += saddleTower(2, 0, 15, 15, 23, 8, 15, 41, P.stone, P.slate, {
+    belfry: true, spireH: 18, cross: true
+  });
+  s += plaque('CATHEDRAL');
+  return s;
+}
+
+cards.push({
+  title: '2. Cathedral — eliminating the roof-piercing tower block',
+  why: 'In the live renderer (left), the tower (-8..8 in Y) is drawn down to z = 0 ON TOP of a wider nave (-17..17 in Y), so the buried lower half of the tower cuts across the nave roof.',
+  current: cathedralCurrent(),
+  study: cathedralStudyA(),
+  second: cathedralStudyB(),
+  currentLabel: 'Current (Live)',
+  studyLabel: 'Study A · East Tower + Nave',
+  secondLabel: 'Study B · Cruciform + Crossing Spire',
+  capCurrent: 'Tower drawn from z = 0 over the middle of the nave roof; gable end has a horizontal box-top seam line.',
+  capStudy: 'Same east-tower composition, now anchored cleanly at the east end with a flush south aisle, stepped buttresses, belfry louvers and corner pinnacles.',
+  capSecond: 'Cruciform cathedral: continuous pentagonal east gable, projecting south transept with rose window, and a tall crossing tower straddling the ridge.'
+});
+
+/* ================================================================== *
+ * CARD 3 — CENTRAL STATION
+ * ================================================================== */
+function stationCurrent() {
+  // Exact CanvasCity.tsx drawStation:
+  // baseW=76 (-38..38), baseH=34 (-17..17), baseZ=15, shedH=24 (-12..12), shedArch=13
+  // towerW=12 at x=23..35, y=-6..6, drawn from z0=0 over the base & barrel roof!
+  let s = sitePad(92, 52);
+  s += rawPrism(-38, -17, 76, 34, 0, 15, P.stone, P.slate.edge, 1.0);
+  s += isoWindowGrid(-38, 17, 38, 17, 0, 15, 3, 2, P.window, false);
+  // Barrel roof (open ended — no front/east lunette wall!)
+  const left = [], right = [], steps = 8;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, yy = -12 + 24 * t, zz = 15 + Math.sin(Math.PI * t) * 13;
+    left.push(iso(-34, yy, zz));
+    right.push(iso(34, yy, zz));
+  }
+  s += poly2d([...left, ...[...right].reverse()], P.window, P.ink, 1.0);
+  // Tower drawn from z0=0 at y=-6..6 (inside y=-17..17!) over the roof and base!
+  s += rawPrism(23, -6, 12, 12, 0, 36, P.stone, P.slate.top, 1.0);
+  s += isoClock(29, 6, 28, 3.0, 'sw');
+  s += spireCap(29, 0, 6, 36, 10, P.slate, false);
+  s += plaque('CENTRAL STATION');
+  return s;
+}
+
+// Helper for a closed, glazed barrel-vault train shed with end lunette & iron ribs
+function trainShed(x0, x1, y0, y1, zBase, archH, pal, glass) {
+  let s = '';
+  const steps = 14;
+  const backArc = [], frontArc = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const yy = y0 + (y1 - y0) * t;
+    const zz = zBase + Math.sin(Math.PI * t) * archH;
+    backArc.push(iso(x0, yy, zz));
+    frontArc.push(iso(x1, yy, zz));
+  }
+  // Vaulted glass roof surface
+  s += poly2d([...backArc, ...[...frontArc].reverse()], glass.top, P.ink, 1.0);
+  // Curved iron glazing ribs across the barrel vault
+  for (let r = 1; r <= 5; r++) {
+    const rx = x0 + ((x1 - x0) * r) / 6;
+    const ribPts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const yy = y0 + (y1 - y0) * t;
+      const zz = zBase + Math.sin(Math.PI * t) * archH;
+      ribPts.push(iso(rx, yy, zz));
+    }
+    s += `<polyline points="${pstr(ribPts)}" fill="none" stroke="${glass.edge}" stroke-width="0.85"/>`;
+  }
+  // Longitudinal purlins
+  for (const t of [0.28, 0.5, 0.72]) {
+    const yy = y0 + (y1 - y0) * t;
+    const zz = zBase + Math.sin(Math.PI * t) * archH;
+    s += seg([x0, yy, zz], [x1, yy, zz], glass.arch, 0.65);
+  }
+  // East end-wall of the train shed: stone arch surround + recessed glazed lunette (closes the hollow tube!)
+  s += poly2d([...frontArc, iso(x1, y1, zBase), iso(x1, y0, zBase)], pal.dark, P.ink, 1.05);
+  const innerArc = [];
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const yy = y0 + 1.5 + (y1 - y0 - 3) * t;
+    const zz = zBase + 1.0 + Math.sin(Math.PI * t) * (archH - 2.2);
+    innerArc.push(iso(x1, yy, zz));
+  }
+  s += poly2d(innerArc, P.window, P.ink, 0.85);
+  return s;
+}
+
+function stationStudyA() {
+  // Study A: Corner clock tower flush with the SE/SW facade walls (x=24..38, y=5..19) so its base
+  // sits on the actual ground line, plus a closed barrel train-shed with glazed lunette and arched concourse.
+  let s = sitePad(92, 52);
+  // Main stone concourse hall (-38..24 in x, -17..17 in y)
+  s += rawPrism(-38, -17, 62, 34, 0, 15, P.stone, P.slate.edge, 1.05);
+  s += poly([[-38, 17, 0], [24, 17, 0], [24, 17, 2.2], [-38, 17, 2.2]], P.stone.plinth, P.ink, 0.75);
+  // Grand arched concourse portals along SW facade + entrance canopy
+  s += isoArchedWindows(-36, 17, 22, 17, 2.2, 13.0, 5, P.window);
+  s += poly([[-32, 17, 6.2], [18, 17, 6.2], [18, 20.2, 5.0], [-32, 20.2, 5.0]], P.clay.top, P.ink, 0.85);
+  // Glazed barrel train-shed (-35..23 in x, -12..12 in y) with closed east lunette
+  s += trainShed(-35, 23, -12, 12, 15, 13, P.stone, P.glass);
+  // East end wing (-17..5 in y, 24..38 in x) behind the clock tower
+  s += gabledHall(24, -17, 14, 22, 0, 15, 5.5, 'y', P.stone, P.slate, {
+    overhang: 0.9,
+    windowsSE: (x0, y0, x1, y1, z0, z1) => isoArchedWindows(x0, y0 - 2, x1, y1 + 2, 3, 13, 3, P.window)
+  });
+  // Corner clock tower (x=24..38, y=5..19) FLUSH with the front and right walls from z=0 to z=39!
+  s += rawPrism(24, 5, 14, 14, 0, 39, P.stone, P.slate.top, 1.05);
+  s += poly([[24, 19, 0], [38, 19, 0], [38, 19, 2.2], [24, 19, 2.2]], P.stone.plinth, P.ink, 0.75);
+  s += poly([[38, 5, 0], [38, 19, 0], [38, 19, 2.2], [38, 5, 2.2]], P.stone.plinth, P.ink, 0.75);
+  for (const bz of [15, 25]) {
+    s += seg([24, 19, bz], [38, 19, bz], P.ink, 0.9);
+    s += seg([38, 5, bz], [38, 19, bz], P.ink, 0.9);
+  }
+  s += isoArchedWindows(25.5, 19, 36.5, 19, 4, 22, 2, P.window);
+  s += isoArchedWindows(38, 17.5, 38, 6.5, 4, 22, 2, P.window);
+  s += isoClock(31, 19, 31, 3.1, 'sw');
+  s += isoClock(38, 12, 31, 2.9, 'se');
+  s += spireCap(31, 12, 7.4, 39, 13, P.slate, false, false, P.stone);
+  s += plaque('CENTRAL STATION');
+  return s;
+}
+
+function stationStudyB() {
+  // Study B: Twin-span train shed + brick-and-stone headhouse + tall corner clock tower with cupola
+  let s = sitePad(92, 52);
+  // Rear twin train sheds (-38..24 in x)
+  s += trainShed(-36, 24, -16, -2, 13, 10, P.warm, P.glass);
+  s += trainShed(-36, 24, -2, 12, 13, 10, P.warm, P.glass);
+  // Front headhouse with hipped roof along the SW concourse (-38..24 in x, 8..18 in y)
+  s += hippedHall(-38, 8, 62, 10, 0, 16, 5.5, P.warm, P.slate, {
+    overhang: 0.9,
+    windowsSW: (x0, y0, x1, y1, z0, z1) => isoArchedWindows(-35, y0, 21, y1, 2.5, 13.5, 5, P.window)
+  });
+  // Flush corner clock tower (x=24..38, y=4..18) rising from z=0 to z=40 with cupola
+  s += rawPrism(24, -16, 14, 20, 0, 14, P.warm, P.slate.edge, 1.0);
+  s += isoArchedWindows(38, 2, 38, -14, 3, 12, 3, P.window);
+  s += rawPrism(24, 4, 14, 14, 0, 39, P.warm, P.slate.top, 1.05);
+  for (const bz of [16, 26]) {
+    s += seg([24, 18, bz], [38, 18, bz], P.ink, 0.9);
+    s += seg([38, 4, bz], [38, 18, bz], P.ink, 0.9);
+  }
+  s += isoArchedWindows(25.5, 18, 36.5, 18, 4, 23, 2, P.window);
+  s += isoClock(31, 18, 31.5, 3.1, 'sw');
+  s += isoClock(38, 11, 31.5, 2.9, 'se');
+  s += cupolaCap(31, 11, 14, 39, 14, P.warm, P.slate);
+  s += plaque('CENTRAL STATION');
+  return s;
+}
+
+cards.push({
+  title: '3. Central Station — flush corner clock tower & closed train shed',
+  why: 'In the live renderer (left), the clock tower is drawn at y = -6..6 from z = 0 on top of a station that extends to y = 17, so the tower base cuts into the middle of the roof.',
+  current: stationCurrent(),
+  study: stationStudyA(),
+  second: stationStudyB(),
+  currentLabel: 'Current (Live)',
+  studyLabel: 'Study A · Single Vault + Spire Tower',
+  secondLabel: 'Study B · Twin Shed + Headhouse',
+  capCurrent: 'Open-ended barrel roof tube; tower drawn from z = 0 inside the roof footprint so its bottom hangs below the roof.',
+  capStudy: 'Tower sits flush at the front-right corner (z = 0 on the real ground line); barrel train shed has glazed ribs, closed east lunette and concourse arches.',
+  capSecond: 'Twin glazed train sheds behind a hipped-roof front headhouse, anchored by a flush corner clock tower with a lantern cupola.'
+});
+
+/* ================================================================== *
+ * CARD 4 — MARKET HALL
+ * ================================================================== */
+function marketCurrent() {
+  // Exact CanvasCity.tsx drawMarket:
+  // baseW=62, baseH=30, baseZ=12, roofRise=14, lanternW=12, lanternZ=30, lanternTip=38
+  let s = sitePad(86, 50);
+  s += rawPrism(-31, -15, 62, 30, 0, 12, P.stone, P.clay.edge, 1.0);
+  s += poly([[-31, -15, 12], [31, -15, 12], [31, 0, 26], [-31, 0, 26]], P.clay.top, P.ink, 1.0);
+  s += poly([[-31, 0, 26], [31, 0, 26], [31, 15, 12], [-31, 15, 12]], P.clay.edge, P.ink, 1.0);
+  s += poly([[31, -15, 12], [31, 15, 12], [31, 0, 26]], P.stone.mid, P.ink, 1.0);
+  // Lantern starts at z0 = 26 (ridge!) so its front/back corners float in mid-air above the sloped roof!
+  s += rawPrism(-6, -6, 12, 12, 26, 30, P.stone, P.clay.top, 1.0);
+  s += spireCap(0, 0, 6, 30, 8, P.clay, false);
+  // Stalls drawn as flat 2D screen rectangles
+  for (let i = 0; i < 4; i++) {
+    const sx = -24 + (i * 48) / 3;
+    const g = iso(sx, 18, 0);
+    s += `<rect x="${(g[0] - 6).toFixed(1)}" y="${(g[1] - 7).toFixed(1)}" width="12" height="7" fill="${i % 2 === 0 ? '#8a4b34' : '#f9f0da'}" stroke="${P.ink}" stroke-width="0.8"/>`;
+  }
+  s += plaque('MARKET HALL');
+  return s;
+}
+
+function marketStudyA() {
+  let s = sitePad(86, 50);
+  // Unified gabled market hall with arched arcade bays and continuous SE gable wall
+  s += gabledHall(-31, -15, 62, 30, 0, 13, 13, 'x', P.warm, P.clay, {
+    windowsSW: (x0, y0, x1, y1, z0, z1) => isoArchedWindows(x0 + 3, y0, x1 - 3, y1, 1.5, 11.5, 5, P.window),
+    windowsSE: (x0, y0, x1, y1, z0, z1) =>
+      isoArchedWindows(x0, 11, x1, -11, 1.5, 11.5, 3, P.window) +
+      isoClock(x0, 0, 18, 2.8, 'se')
+  });
+  // Clerestory roof lantern straddling the ridge on a sloped saddle (never floats in mid-air!)
+  s += saddleTower(0, 0, 14, 12, 13, 13, 15, 31, P.warm, P.slate, {
+    belfry: true, spireH: 9
+  });
+  // Isometric trader awnings projecting from the market arcade
+  for (let i = 0; i < 4; i++) {
+    const sx = -25 + i * 13.5;
+    const col = i % 2 === 0 ? P.clay.top : P.ochre.top;
+    s += poly([[sx, 15, 5.5], [sx + 10, 15, 5.5], [sx + 10, 19.5, 3.2], [sx, 19.5, 3.2]], col, P.ink, 0.8);
+  }
+  s += plaque('MARKET HALL');
+  return s;
+}
+
+cards.push({
+  title: '4. Market Hall — saddle roof-lantern & isometric awnings',
+  why: 'In the live renderer (left), the lantern starts at z = 26 (the ridge apex), so its front corner floats above the sloped roof, and market stalls are un-skewed 2D rectangles.',
+  current: marketCurrent(),
+  study: marketStudyA(),
+  currentLabel: 'Current (Live)',
+  studyLabel: 'Study · Saddle Lantern + Arcade',
+  capCurrent: 'Lantern corners float above the roof slope; gable end has a horizontal seam line; stalls are flat 2D screen rectangles.',
+  capStudy: 'Clerestory lantern straddles the ridge on a sloped saddle; continuous gable wall with bullseye window, arched market bays and isometric awnings.'
+});
+
+/* ================================================================== *
+ * CARD 5 — SPORTS GROUND & PARKS
+ * ================================================================== */
+function sportsCard(study) {
+  let s = sitePad(88, 50);
+  s += ellipseWorld(0, 2, 34, 17, 0, 36, P.park, P.parkEdge, 1.1);
+  s += ellipseWorld(0, 2, 28, 13.5, 0, 32, P.street, P.ink, 0.9);
+  s += ellipseWorld(0, 2, 22, 10, 0, 32, P.park, P.parkEdge, 0.8);
+  s += seg([-18, 2, 0], [18, 2, 0], '#f9f0da', 0.9);
+  s += ellipseWorld(0, 2, 6, 3, 0, 20, 'none', '#f9f0da', 0.9);
+  if (study) {
+    // Covered NW grandstand with tiered seating & cantilevered roof + clubhouse pavilion at NE end
+    s += gabledHall(-20, -19, 40, 7, 0, 8, 3.5, 'x', P.warm, P.slate, { overhang: 0.9 });
+    s += gabledHall(23, -8, 10, 16, 0, 8, 4.0, 'y', P.stone, P.clay, { overhang: 0.9 });
+  } else {
+    s += rawPrism(-19, -20, 38, 7, 0, 8, P.stone, P.slate.top, 1.0);
+  }
+  s += plaque('SPORTS GROUND');
+  return s;
+}
+
+cards.push({
+  title: '5. Sports Ground — roofed grandstand & pavilion',
+  why: 'Even open-air landmarks benefit from pitched roofs instead of flat rectangular prism stands.',
+  current: sportsCard(false),
+  study: sportsCard(true),
+  currentLabel: 'Current (Live)',
+  studyLabel: 'Study · Grandstand + Pavilion',
+  capCurrent: 'Oval track and pitch with a single flat-topped rectangular prism stand.',
+  capStudy: 'Gabled grandstand along the north-west touchline plus a pitched-roof clubhouse pavilion on the east curve.'
+});
+
+/* ================================================================== *
+ * Shared helpers for the extended landmark set
+ * ================================================================== */
+let domeGradientSeq = 0;
+
+// Shaded isometric hemisphere: curved front rim, latitude rings, meridian ribs
+// and a diagonal light/shadow gradient. The near rim is re-stroked after the
+// fill and all construction lines are clipped to the silhouette.
+function domeCap3D(cx, cy, r, baseZ, roof, rise = r * 1.15) {
+  const c = iso(cx, cy, baseZ);
+  const c0 = c[0], c1 = c[1];
+  const rx = r * 0.9 * SCALE;
+  const ry = r * 0.5 * SCALE;
+  const h = rise * SCALE;
+  const steps = 30;
+
+  // Front rim: lower half of the base ellipse, left to right through the front.
+  const front = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const phi = Math.PI - (Math.PI * i) / steps;
+    front.push([c0 + rx * Math.cos(phi), c1 + ry * Math.sin(phi)]);
+  }
+
+  // Silhouette: upper half-ellipse from right to left through the apex.
+  const side = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = (Math.PI * i) / steps;
+    side.push([c0 + rx * Math.cos(t), c1 - h * Math.sin(t)]);
+  }
+
+  let d = `M ${front[0][0].toFixed(2)} ${front[0][1].toFixed(2)}`;
+  for (let i = 1; i < front.length; i += 1) d += ` L ${front[i][0].toFixed(2)} ${front[i][1].toFixed(2)}`;
+  for (let i = 1; i < side.length; i += 1) d += ` L ${side[i][0].toFixed(2)} ${side[i][1].toFixed(2)}`;
+  d += ' Z';
+
+  const gid = `domeGrad${domeGradientSeq++}`;
+  // Gradient and clip are defined before the painted dome.
+  let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="${roof.top}"/>
+    <stop offset="0.55" stop-color="${roof.edge}"/>
+    <stop offset="1" stop-color="${roof.dark}"/>
+  </linearGradient></defs>`;
+  s += `<path d="${d}" fill="url(#${gid})" stroke="${P.ink}" stroke-width="1.0" stroke-linejoin="round"/>`;
+
+  // Re-strike the near rim/cornice after the fill.
+  let rim = '';
+  for (let i = 0; i < front.length; i += 1) rim += `${i ? 'L' : 'M'} ${front[i][0].toFixed(2)} ${front[i][1].toFixed(2)} `;
+  s += `<path d="${rim}" fill="none" stroke="${roof.edge}" stroke-width="1.3" stroke-linejoin="round"/>`;
+
+  // Keep every construction line inside the silhouette.
+  s += `<defs><clipPath id="domeClip${gid}"><path d="${d}"/></clipPath></defs>`;
+  s += `<g clip-path="url(#domeClip${gid})">`;
+
+  // Latitude rings: near half of each horizontal circle, left to right through the front.
+  const ringSteps = 22;
+  for (let k = 1; k <= 4; k += 1) {
+    const theta = (Math.PI / 2) * (k / 5);
+    const rad = r * Math.sin(theta);
+    const z = baseZ + rise * Math.cos(theta);
+    const cc = iso(cx, cy, z);
+    const rrx = rad * 0.9 * SCALE;
+    const rry = rad * 0.5 * SCALE;
+    let ring = '';
+    for (let i = 0; i <= ringSteps; i += 1) {
+      const phi = Math.PI - (Math.PI * i) / ringSteps;
+      const x = cc[0] + rrx * Math.cos(phi);
+      const y = cc[1] + rry * Math.sin(phi);
+      ring += `${i ? 'L' : 'M'} ${x.toFixed(2)} ${y.toFixed(2)} `;
+    }
+    s += `<path d="${ring}" fill="none" stroke="${roof.edge}" stroke-width="0.55" opacity="0.9"/>`;
+  }
+
+  // Meridian ribs from the apex to the near base rim.
+  for (const phi of [-Math.PI / 6, Math.PI / 6, Math.PI / 2, (2 * Math.PI) / 3]) {
+    let m = '';
+    const mSteps = 20;
+    for (let i = 0; i <= mSteps; i += 1) {
+      const theta = (Math.PI / 2) * (i / mSteps);
+      const rad = r * Math.sin(theta);
+      const z = baseZ + rise * Math.cos(theta);
+      const p = iso(cx + rad * Math.cos(phi), cy + rad * Math.sin(phi), z);
+      m += `${i ? 'L' : 'M'} ${p[0].toFixed(2)} ${p[1].toFixed(2)} `;
+    }
+    s += `<path d="${m}" fill="none" stroke="${roof.edge}" stroke-width="0.65" opacity="0.9"/>`;
+  }
+  s += `</g>`;
+
+  // Finial.
+  const apex = [c0, c1 - h];
+  s += `<line x1="${apex[0].toFixed(2)}" y1="${apex[1].toFixed(2)}" x2="${apex[0].toFixed(2)}" y2="${(apex[1] - 4).toFixed(2)}" stroke="${P.dark}" stroke-width="1"/>`;
+  s += `<circle cx="${apex[0].toFixed(2)}" cy="${(apex[1] - 4.5).toFixed(2)}" r="1.3" fill="${P.dark}"/>`;
+  return s;
+}
+
+// Original flat-cap dome, kept for the "Current (Live)" before-state.
+function domeCap(cx, cy, r, baseZ, roof) {
+  const c = iso(cx, cy, baseZ);
+  const rx = r * 0.9 * SCALE, ry = r * 0.5 * SCALE, h = r * 1.15 * SCALE;
+  let s = `<ellipse cx="${c[0]}" cy="${c[1]}" rx="${rx}" ry="${ry}" fill="${roof.edge}" stroke="${P.ink}" stroke-width="0.9"/>`;
+  s += `<path d="M ${c[0] - rx} ${c[1]} A ${rx} ${h} 0 0 1 ${c[0] + rx} ${c[1]} Z" fill="${roof.top}" stroke="${P.ink}" stroke-width="0.95"/>`;
+  for (const t of [-0.5, 0, 0.5]) {
+    const x = c[0] + rx * t, hh = h * Math.sqrt(1 - t * t);
+    s += `<path d="M ${x} ${c[1]} Q ${x} ${c[1] - hh * 0.9} ${c[0]} ${c[1] - h}" fill="none" stroke="${roof.edge}" stroke-width="0.6"/>`;
+  }
+  s += `<line x1="${c[0]}" y1="${c[1] - h}" x2="${c[0]}" y2="${c[1] - h - 4}" stroke="${P.dark}" stroke-width="1"/>`;
+  s += `<circle cx="${c[0]}" cy="${c[1] - h - 4.5}" r="1.3" fill="${P.dark}"/>`;
+  return s;
+}
+
+function cylinderWorld(cx, cy, r, z0, z1, pal) {
+  const rx = r * 0.9 * SCALE, ry = r * 0.5 * SCALE;
+  const c0 = iso(cx, cy, z0), c1 = iso(cx, cy, z1);
+  let s = `<ellipse cx="${c0[0]}" cy="${c0[1]}" rx="${rx}" ry="${ry}" fill="${pal.dark}" stroke="${P.ink}" stroke-width="0.9"/>`;
+  s += `<polygon points="${c0[0] - rx},${c0[1]} ${c1[0] - rx},${c1[1]} ${c1[0] + rx},${c1[1]} ${c0[0] + rx},${c0[1]}" fill="${pal.mid}" stroke="${P.ink}" stroke-width="0.9"/>`;
+  for (const t of [-0.7, -0.35, 0, 0.35, 0.7]) {
+    const dy = ry * Math.sqrt(1 - t * t);
+    s += `<line x1="${c0[0] + rx * t}" y1="${c0[1] + dy}" x2="${c1[0] + rx * t}" y2="${c1[1] + dy}" stroke="${pal.dark}" stroke-width="0.7"/>`;
+  }
+  for (const f of [0.33, 0.66]) {
+    const cz = iso(cx, cy, z0 + (z1 - z0) * f);
+    s += `<ellipse cx="${cz[0]}" cy="${cz[1]}" rx="${rx}" ry="${ry}" fill="none" stroke="${pal.dark}" stroke-width="0.8"/>`;
+  }
+  s += `<ellipse cx="${c1[0]}" cy="${c1[1]}" rx="${rx}" ry="${ry}" fill="${pal.light}" stroke="${P.ink}" stroke-width="0.9"/>`;
+  return s;
+}
+
+function obelisk(cx, cy, h0, h1, z0, z1, tipZ, pal, roof) {
+  const p = (dx, dy, z, h) => [cx + dx * h, cy + dy * h, z];
+  let s = '';
+  s += poly([p(-1, 1, z0, h0), p(1, 1, z0, h0), p(1, 1, z1, h1), p(-1, 1, z1, h1)], pal.light, P.ink, 0.95);
+  s += poly([p(1, -1, z0, h0), p(1, 1, z0, h0), p(1, 1, z1, h1), p(1, -1, z1, h1)], pal.dark, P.ink, 0.95);
+  const apex = [cx, cy, tipZ];
+  s += poly([p(-1, 1, z1, h1), p(1, 1, z1, h1), apex], roof.top, P.ink, 0.9);
+  s += poly([p(1, 1, z1, h1), p(1, -1, z1, h1), apex], roof.edge, P.ink, 0.9);
+  return s;
+}
+
+// Human-figure pawn: a person on the coloured base ring (ambient-actor rule kept)
+function humanFigure(px, py, role) {
+  const c = iso(px, py, 0), x = c[0], y = c[1];
+  const col = role === 'fugitive' ? P.fugitive : P.agent;
+  const shade = role === 'fugitive' ? '#5e1d17' : '#1d47a0';
+  const skin = '#e8c9a0';
+  let s = '';
+  s += `<ellipse cx="${x}" cy="${y + 5}" rx="15" ry="7" fill="${P.dark}" opacity=".26"/>`;
+  s += `<ellipse cx="${x}" cy="${y + 3}" rx="13.5" ry="6.3" fill="#f3e3c8" stroke="${P.dark}" stroke-width="1.4"/>`;
+  s += `<ellipse cx="${x}" cy="${y + 1}" rx="10.5" ry="4.9" fill="${col}" stroke="${P.dark}" stroke-width="1.1"/>`;
+  // legs
+  s += `<path d="M ${x - 4.5} ${y - 1} L ${x - 3.2} ${y - 9} L ${x - 0.6} ${y - 9} L ${x - 1.4} ${y - 1} Z" fill="${shade}" stroke="${P.dark}" stroke-width="0.9"/>`;
+  s += `<path d="M ${x + 1.4} ${y - 1} L ${x + 0.6} ${y - 9} L ${x + 3.2} ${y - 9} L ${x + 4.5} ${y - 1} Z" fill="${shade}" stroke="${P.dark}" stroke-width="0.9"/>`;
+  // long coat / tunic
+  s += `<path d="M ${x - 6.5} ${y - 8} L ${x - 4.8} ${y - 20} L ${x + 4.8} ${y - 20} L ${x + 6.5} ${y - 8} Z" fill="${col}" stroke="${P.dark}" stroke-width="1.1"/>`;
+  s += `<path d="M ${x + 1.5} ${y - 20} L ${x + 4.8} ${y - 20} L ${x + 6.5} ${y - 8} L ${x + 2.5} ${y - 8} Z" fill="${shade}" opacity=".5"/>`;
+  s += `<line x1="${x - 5.6}" y1="${y - 13}" x2="${x + 5.6}" y2="${y - 13}" stroke="${P.dark}" stroke-width="0.9"/>`;
+  // arms
+  s += `<path d="M ${x - 4.8} ${y - 19} L ${x - 7.2} ${y - 11} L ${x - 5.4} ${y - 10.4} L ${x - 3.6} ${y - 17.5} Z" fill="${col}" stroke="${P.dark}" stroke-width="0.8"/>`;
+  s += `<path d="M ${x + 4.8} ${y - 19} L ${x + 7.2} ${y - 11} L ${x + 5.4} ${y - 10.4} L ${x + 3.6} ${y - 17.5} Z" fill="${shade}" stroke="${P.dark}" stroke-width="0.8"/>`;
+  // head
+  s += `<circle cx="${x}" cy="${y - 23.5}" r="4.4" fill="${skin}" stroke="${P.dark}" stroke-width="1"/>`;
+  if (role === 'fugitive') {
+    s += `<ellipse cx="${x}" cy="${y - 26.2}" rx="6.4" ry="2.1" fill="${shade}" stroke="${P.dark}" stroke-width="0.9"/>`;
+    s += `<path d="M ${x - 4} ${y - 26.4} L ${x - 3.4} ${y - 30.5} Q ${x} ${y - 32} ${x + 3.4} ${y - 30.5} L ${x + 4} ${y - 26.4} Z" fill="${col}" stroke="${P.dark}" stroke-width="0.9"/>`;
+  } else {
+    s += `<path d="M ${x - 4.4} ${y - 26} Q ${x} ${y - 31} ${x + 4.4} ${y - 26} Z" fill="${col}" stroke="${P.dark}" stroke-width="0.9"/>`;
+    s += `<path d="M ${x - 4.6} ${y - 26} Q ${x} ${y - 24.4} ${x + 4.6} ${y - 26} L ${x + 4.2} ${y - 25} Q ${x} ${y - 23.6} ${x - 4.2} ${y - 25} Z" fill="${shade}" stroke="${P.dark}" stroke-width="0.7"/>`;
+    s += `<circle cx="${x}" cy="${y - 28.4}" r="1" fill="#f3e3c8"/>`;
+  }
+  return s;
+}
+
+/* ================================================================== *
+ * CARD 6 — OLD SQUARE
+ * ================================================================== */
+function squareCurrent() {
+  let s = sitePad(80, 46);
+  s += ellipseWorld(0, 0, 28, 13, 0, 28, '#f9f0da', P.padEdge, 1.1);
+  s += ellipseWorld(0, 0, 11, 4.95, 0, 24, '#5c93ad', '#3f6c82', 0.9);
+  s += ellipseWorld(0, 0, 6, 2.7, 0, 20, '#f9f0da', '#3f6c82', 0.7);
+  s += rawPrism(-5, -5, 10, 10, 0, 5, P.stone, P.slate.edge, 0.9);
+  s += rawPrism(-2.2, -2.2, 4.4, 4.4, 5, 24, P.stone, P.slate.top, 0.9);
+  s += spireCap(0, 0, 2.2, 24, 10, P.slate, false);
+  s += plaque('OLD SQUARE');
+  return s;
+}
+function squareStudy() {
+  let s = sitePad(80, 46);
+  s += ellipseWorld(0, 0, 28, 13, 0, 36, '#f9f0da', P.padEdge, 1.2);
+  s += ellipseWorld(0, 0, 22, 10, 0, 32, 'none', P.padEdge, 0.7);
+  s += ellipseWorld(0, 4, 10, 4.6, 1.2, 28, P.stone.mid, P.ink, 0.9);
+  s += ellipseWorld(0, 4, 8.4, 3.8, 1.6, 26, '#5c93ad', '#3f6c82', 0.8);
+  s += ellipseWorld(0, 4, 3, 1.4, 1.8, 18, '#9bb2bd', '#3f6c82', 0.6);
+  s += rawPrism(-6, -9, 12, 12, 0, 2.4, P.stone, P.stone.light, 0.85);
+  s += rawPrism(-4.4, -7.4, 8.8, 8.8, 2.4, 5, P.stone, P.stone.light, 0.85);
+  s += obelisk(0, -3, 2.4, 1.3, 5, 24, 30, P.stone, P.slate);
+  for (const [tx, ty] of [[-20, -7], [20, -7], [-20, 9], [20, 9]]) {
+    const b = iso(tx, ty, 0), t = iso(tx, ty, 7);
+    s += `<line x1="${b[0]}" y1="${b[1]}" x2="${t[0]}" y2="${t[1]}" stroke="${P.dark}" stroke-width="1"/>`;
+    s += `<circle cx="${t[0]}" cy="${t[1] - 1.5}" r="2" fill="${P.windowLit}" stroke="${P.dark}" stroke-width="0.7"/>`;
+  }
+  s += plaque('OLD SQUARE');
+  return s;
+}
+cards.push({
+  title: '6. Old Square — paved plaza, stepped plinth & tapered obelisk',
+  why: 'The live square is a flat pad with a box plinth and a straight prism obelisk. The study gives it paving, a raised fountain basin, a stepped plinth and a tapered obelisk with a pyramidion.',
+  current: squareCurrent(), study: squareStudy(),
+  currentLabel: 'Current (Live)', studyLabel: 'Study · Plaza + Obelisk',
+  capCurrent: 'Flat elliptical pad, basin, box plinth and a straight prism obelisk.',
+  capStudy: 'Ink-edged paving bands, raised rimmed basin, two-tier plinth, tapered obelisk with pyramidion, and corner lamp posts.'
+});
+
+/* ================================================================== *
+ * CARD 7 — ST MARY'S CHURCH
+ * ================================================================== */
+function churchCurrent() {
+  let s = sitePad(80, 46);
+  s += rawPrism(-23, -12, 46, 24, 0, 14, P.stone, P.slate.edge, 1.0);
+  s += poly([[-23, -12, 14], [23, -12, 14], [23, 0, 26], [-23, 0, 26]], P.slate.top, P.ink, 1.0);
+  s += poly([[-23, 0, 26], [23, 0, 26], [23, 12, 14], [-23, 12, 14]], P.slate.edge, P.ink, 1.0);
+  s += poly([[23, -12, 14], [23, 12, 14], [23, 0, 26]], P.stone.mid, P.ink, 1.0);
+  const w = iso(-6, 12, 8);
+  s += `<path d="M ${w[0] - 3.4} ${w[1]} A 3.4 3.4 0 0 1 ${w[0] + 3.4} ${w[1]} L ${w[0] + 3.4} ${w[1] + 6} L ${w[0] - 3.4} ${w[1] + 6} Z" fill="${P.window}" stroke="${P.ink}" stroke-width="0.8"/>`;
+  s += rawPrism(-29, -6, 12, 12, 0, 32, P.stone, P.slate.top, 1.0);
+  s += isoClock(-23, 6, 27, 2.8, 'sw');
+  s += spireCap(-23, 0, 6, 32, 14, P.slate, true);
+  s += plaque("ST MARY'S CHURCH");
+  return s;
+}
+function churchStudy() {
+  let s = sitePad(80, 46);
+  // West tower first: it is behind/flush at the nave west end. Its east face
+  // must be hidden by the nave, which is drawn after it.
+  s += rawPrism(-26, -12, 12, 24, 0, 32, P.stone, P.slate.top, 1.0);
+  s += poly([[-26, 12, 0], [-14, 12, 0], [-14, 12, 2.2], [-26, 12, 2.2]], P.stone.plinth, P.ink, 0.7);
+  s += seg([-26, 12, 16], [-14, 12, 16], P.ink, 0.8);
+  s += isoArchedWindows(-25, 12, -15, 12, 4, 13, 2, P.window);
+  s += isoClock(-20, 12, 27, 2.6, 'sw');
+  s += spireCapRect(-20, 0, 6, 12, 32, 14, P.slate, true);
+  // Nave and porch in front of the tower's east face at the shared plane.
+  s += gabledHall(-14, -12, 38, 24, 0, 14, 11, 'x', P.stone, P.slate, {
+    windowsSW: (x0, y0, x1, y1) => isoArchedWindows(x0 + 3, y0, x1 - 3, y1, 3.5, 12, 4, P.window),
+    windowsSE: (x0, y0, x1, y1) => isoArchedWindows(x0, 8, x1, -8, 3.5, 12, 2, P.window)
+  });
+  s += gabledHall(-2, 12, 10, 4, 0, 8, 3.5, 'y', P.stone, P.slate, { overhang: 0.8 });
+  s += plaque("ST MARY'S CHURCH");
+  return s;
+}
+cards.push({
+  title: "7. St Mary's Church — flush west tower",
+  why: 'The live church draws a narrow tower from z = 0 over the nave west end. The study anchors a full-depth west tower flush with the nave wall, with lancet windows, a porch, clock and spire.',
+  current: churchCurrent(), study: churchStudy(),
+  currentLabel: 'Current (Live)', studyLabel: 'Study · Nave + West Tower',
+  capCurrent: 'Nave box + seamed gable, one flat 2D window, narrow tower painted over the nave end.',
+  capStudy: 'Continuous gable nave with lancet windows and a south porch; full-depth west tower sharing the wall line, plinth, stringcourse, clock, belfry and cross-topped spire.'
+});
+
+/* ================================================================== *
+ * CARD 8 — BOTANIC GARDENS
+ * ================================================================== */
+function gardensCurrent() {
+  let s = sitePad(80, 46);
+  s += poly([[-33, -17, 0], [33, -17, 0], [33, 17, 0], [-33, 17, 0]], P.park, P.parkEdge, 1.1);
+  s += poly([[-33, -2, 0], [33, -2, 0], [33, 2, 0], [-33, 2, 0]], P.street, P.padEdge, 0.6);
+  s += poly([[-2, -17, 0], [2, -17, 0], [2, 17, 0], [-2, 17, 0]], P.street, P.padEdge, 0.6);
+  s += rawPrism(-6, -6, 12, 12, 0, 8, P.warm, P.ochre.top, 0.9);
+  s += spireCap(0, 0, 6, 8, 7, P.ochre, false);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2, tx = Math.cos(a) * 25, ty = Math.sin(a) * 12;
+    const b = iso(tx, ty, 0), t = iso(tx, ty, 8);
+    s += `<line x1="${b[0]}" y1="${b[1]}" x2="${t[0]}" y2="${t[1]}" stroke="${P.trunk}" stroke-width="1.2"/>`;
+    s += `<circle cx="${t[0]}" cy="${t[1]}" r="3.4" fill="${P.tree}" stroke="${P.ink}" stroke-width="0.6"/>`;
+  }
+  s += plaque('BOTANIC GARDENS');
+  return s;
+}
+function gardensStudy() {
+  let s = sitePad(80, 46);
+  s += poly([[-33, -17, 0], [33, -17, 0], [33, 17, 0], [-33, 17, 0]], P.park, P.parkEdge, 1.2);
+  s += rawPrism(-33, -17, 66, 1.6, 0, 2.2, { light: P.tree, mid: P.tree, dark: P.parkEdge }, null, 0.6);
+  s += rawPrism(-33, 15.4, 66, 1.6, 0, 2.2, { light: P.tree, mid: P.tree, dark: P.parkEdge }, null, 0.6);
+  s += poly([[-33, -1.8, 0], [33, -1.8, 0], [33, 1.8, 0], [-33, 1.8, 0]], P.street, P.padEdge, 0.6);
+  s += poly([[-1.8, -17, 0], [1.8, -17, 0], [1.8, 17, 0], [-1.8, 17, 0]], P.street, P.padEdge, 0.6);
+  s += ellipseWorld(0, 0, 5, 2.4, 0.4, 22, '#5c93ad', '#3f6c82', 0.8);
+  for (const [qx, qy] of [[-16, -8], [16, -8], [-16, 8], [16, 8]]) {
+    s += ellipseWorld(qx, qy, 7, 3.2, 0.2, 20, P.treeLight, P.parkEdge, 0.7);
+    s += ellipseWorld(qx, qy, 3.4, 1.5, 0.3, 16, '#c26a4a', '#8e4a32', 0.5);
+  }
+  const bx = 0, by = -10;
+  s += rawPrism(bx - 5, by - 5, 10, 10, 0, 2.6, P.stone, P.stone.light, 0.8);
+  for (const [cx2, cy2] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) {
+    s += rawPrism(bx + cx2 - 0.6, by + cy2 - 0.6, 1.2, 1.2, 2.6, 8, P.stone, null, 0.6);
+  }
+  s += spireCap(bx, by, 6.2, 8, 6, P.clay, false);
+  for (const [tx, ty] of [[-27, -12], [27, -12], [-27, 12], [27, 12]]) {
+    const t = iso(tx, ty, 7);
+    s += `<circle cx="${t[0]}" cy="${t[1]}" r="4.4" fill="${P.tree}" stroke="${P.parkEdge}" stroke-width="0.7"/>`;
+    s += `<circle cx="${t[0] - 2}" cy="${t[1] - 2.4}" r="2.6" fill="${P.treeLight}" stroke="none"/>`;
+  }
+  s += plaque('BOTANIC GARDENS');
+  return s;
+}
+cards.push({
+  title: '8. Botanic Gardens — formal beds & columned bandstand',
+  why: 'The live gardens are a green pad with cross paths, a box bandstand and four lollipop trees. The study adds hedge borders, flower beds, a basin and a columned bandstand with a pitched roof.',
+  current: gardensCurrent(), study: gardensStudy(),
+  currentLabel: 'Current (Live)', studyLabel: 'Study · Formal Garden',
+  capCurrent: 'Green pad, cross paths, box bandstand with a spire, four single-circle trees.',
+  capStudy: 'Hedge border, four flower beds around a central basin, columned bandstand with a pitched clay roof, and two-tone clustered trees.'
+});
+
+/* ================================================================== *
+ * CARD 9 — ROYAL INFIRMARY
+ * ================================================================== */
+function hospitalCurrent() {
+  let s = sitePad(88, 50);
+  s += rawPrism(-31, -18, 62, 12, 0, 16, P.stone, P.slate.edge, 1.0);
+  s += rawPrism(-26, -10, 16, 20, 0, 14, P.stone, P.slate.edge, 1.0);
+  s += rawPrism(10, -10, 16, 20, 0, 14, P.stone, P.slate.edge, 1.0);
+  s += rawPrism(-10, -10, 20, 20, 0, 22, P.stone, P.slate.top, 1.0);
+  s += domeCap(0, 0, 6, 22, P.slate);
+  s += rawPrism(-32, -16, 4, 4, 16, 34, P.stone, P.ink, 0.7);
+  s += rawPrism(28, -16, 4, 4, 16, 34, P.stone, P.ink, 0.7);
+  s += plaque('ROYAL INFIRMARY');
+  return s;
+}
+function depthOfBox(x0, y0, z0, x1, y1, z1) {
+  // Camera is above and toward +x/+y; the nearest corner is (x1, y1, z1).
+  return x1 + y1 + z1;
+}
+
+function paint(parts) {
+  return parts
+    .slice()
+    .sort((a, b) => a.depth - b.depth || (a.order ?? 0) - (b.order ?? 0))
+    .map((part) => part.svg)
+    .join('');
+}
+
+function part(svg, depth, order = 0) {
+  return { svg, depth, order };
+}
+
+function hospitalStudy() {
+  const parts = [];
+  parts.push(part(sitePad(88, 50), -1000));
+
+  // Rear ward: split into four pieces so the long hall does not get one depth
+  // key that is correct at one end and wrong at the other. Each piece is behind
+  // the wing/admin that overlaps it; the internal gable ends land under those.
+  const rearWindows = (x0, x1, count) =>
+    isoArchedWindows(x0 + 2, -6, x1 - 2, -6, 3, 12.5, count, P.window);
+
+  parts.push(part(
+    gabledHall(-31, -18, 18, 12, FOUNDATION_Z, 15, 5, 'x', P.stone, P.slate, {
+      overhang: 0.9,
+      plinth: FOUNDATION_H,
+      verge: false,
+      windowsSW: (x0, y0, x1, y1) => rearWindows(x0, x1, 2),
+    }),
+    depthOfBox(-31, -18, FOUNDATION_Z, -13, -6, 20),
+  ));
+  parts.push(part(
+    gabledHall(-13, -18, 13, 12, FOUNDATION_Z, 15, 5, 'x', P.stone, P.slate, {
+      overhang: 0.9,
+      plinth: FOUNDATION_H,
+      verge: false,
+      windowsSW: (x0, y0, x1, y1) => rearWindows(x0, x1, 2),
+    }),
+    depthOfBox(-13, -18, FOUNDATION_Z, 0, -6, 20),
+  ));
+  parts.push(part(
+    gabledHall(0, -18, 13, 12, FOUNDATION_Z, 15, 5, 'x', P.stone, P.slate, {
+      overhang: 0.9,
+      plinth: FOUNDATION_H,
+      verge: false,
+      windowsSW: (x0, y0, x1, y1) => rearWindows(x0, x1, 2),
+    }),
+    depthOfBox(0, -18, FOUNDATION_Z, 13, -6, 20),
+  ));
+  parts.push(part(
+    gabledHall(13, -18, 18, 12, FOUNDATION_Z, 15, 5, 'x', P.stone, P.slate, {
+      overhang: 0.9,
+      plinth: FOUNDATION_H,
+      verge: false,
+      windowsSW: (x0, y0, x1, y1) => rearWindows(x0, x1, 1),
+    }),
+    depthOfBox(13, -18, FOUNDATION_Z, 31, -6, 20),
+  ));
+
+  // Left wing (west, farther) before the centre admin; right wing (east,
+  // closest) after it. Both wings reach the rearward spine's outer ends so the
+  // foundation edges meet at x=-31 and x=31. The roof overhangs are trimmed
+  // slightly so the roofs meet at a visible valley instead of one plane clipping
+  // over the other.
+  parts.push(part(
+    gabledHall(-31, -6, 18, 16, FOUNDATION_Z, 13, 5, 'y', P.stone, P.slate, {
+      overhang: 0.7,
+      plinth: FOUNDATION_H,
+      windowsSW: (x0, y0, x1, y1) => isoArchedWindows(x0 + 2, y0, x1 - 2, y1, 3, 11, 2, P.window),
+      windowsSE: (x0, y0, x1, y1) => isoArchedWindows(x0, y0 - 2, x1, y1 + 2, 3, 11, 3, P.window),
+    }),
+    depthOfBox(-31, -6, FOUNDATION_Z, -13, 10, 18),
+  ));
+  parts.push(part(
+    gabledHall(13, -6, 18, 16, FOUNDATION_Z, 13, 5, 'y', P.stone, P.slate, {
+      overhang: 0.7,
+      plinth: FOUNDATION_H,
+      windowsSE: (x0, y0, x1, y1) => isoArchedWindows(x0, y0 - 2, x1, y1 + 2, 3, 11, 3, P.window),
+    }),
+    depthOfBox(13, -6, FOUNDATION_Z, 31, 10, 18),
+  ));
+
+  // Central admin block. Tower and red-cross plaque are continuations, so
+  // they use the admin depth plus a small epsilon rather than their own far corner.
+  // The admin is as wide as the rearward centre (x=-13..13) and shares its
+  // foundation edges with both wings.
+  const adminSvg = hippedHall(-13, -10, 26, 20, FOUNDATION_Z, 20, 6, P.stone, P.slate, {
+    overhang: 0.6,
+    plinth: FOUNDATION_H,
+    windowsSW: (x0, y0, x1, y1) => isoArchedWindows(x0 + 2, y0, x1 - 2, y1, 3, 11, 3, P.window),
+  });
+  parts.push(part(adminSvg, depthOfBox(-13, -10, FOUNDATION_Z, 13, 10, 26)));
+  parts.push(part(
+    saddleTower(0, 0, 8, 8, 20, 6, 10, 27, P.stone, P.copper, { cap: 'cupola', spireH: 8 }),
+    depthOfBox(-13, -10, FOUNDATION_Z, 13, 10, 26) + 0.2,
+  ));
+
+  // Red-cross plaque on the admin front; one part so the plaque and cross bars
+  // stay together and sit above the front windows.
+  const sx0 = -5, sx1 = 5, sz0 = 12, sz1 = 19, syBack = 10, syFront = 10.8, crossY = 10.9;
+  const sign =
+    poly([[sx0, syBack, sz0], [sx1, syBack, sz0], [sx1, syBack, sz1], [sx0, syBack, sz1]], P.stone.light, P.ink, 0.5) +
+    poly([[sx0, syFront, sz0], [sx1, syFront, sz0], [sx1, syFront, sz1], [sx0, syFront, sz1]], '#fbf3df', P.dark, 0.7) +
+    poly([[sx0, syBack, sz0], [sx0, syFront, sz0], [sx0, syFront, sz1], [sx0, syBack, sz1]], P.stone.mid, P.ink, 0.5) +
+    poly([[sx1, syBack, sz0], [sx1, syFront, sz0], [sx1, syFront, sz1], [sx1, syBack, sz1]], P.stone.dark, P.ink, 0.5) +
+    poly([[-0.9, crossY, 12.8], [0.9, crossY, 12.8], [0.9, crossY, 18.2], [-0.9, crossY, 18.2]], '#a43d33', P.dark, 0.5) +
+    poly([[-2.6, crossY, 14.3], [2.6, crossY, 14.3], [2.6, crossY, 15.7], [-2.6, crossY, 15.7]], '#a43d33', P.dark, 0.5);
+  parts.push(part(sign, depthOfBox(-13, -10, FOUNDATION_Z, 13, 10, 26) + 0.4));
+
+  // Chimneys are planted in the rear ward roof; keep them with that rear piece.
+  parts.push(part(rawPrism(-28, -15, 3, 3, 18, 30, P.brick, P.ink, 0.6), 1.5));
+  parts.push(part(rawPrism(25, -15, 3, 3, 18, 30, P.brick, P.ink, 0.6), 45.5));
+
+  // Label is a UI element, not a building part; draw it last.
+  parts.push(part(plaque('ROYAL INFIRMARY'), 1000));
+
+  return paint(parts);
+}
+cards.push({
+  title: '9. Royal Infirmary — pavilion wards & cupola',
+  why: 'The live hospital is four flat-topped boxes plus a dome. The study gives the ward block and pavilion wings pitched roofs and arched windows, and the admin block a hipped roof with a saddle cupola and a red-cross plaque.',
+  current: hospitalCurrent(), study: hospitalStudy(),
+  currentLabel: 'Current (Live)', studyLabel: 'Study · Pavilion Hospital',
+  capCurrent: 'Flat-topped rear block, two wings and a centre box with a dome; two chimneys.',
+  capStudy: 'Gabled rear ward and pavilion wings with arched windows; taller hipped admin block with a copper cupola on a saddle, red-cross plaque, and brick chimneys.'
+});
+
+/* ================================================================== *
+ * CARD 10 — CITY MUSEUM
+ * ================================================================== */
+function museumCurrent() {
+  let s = sitePad(88, 50);
+  s += rawPrism(-34, -16, 68, 32, 0, 16, P.stone, P.slate.edge, 1.0);
+  const ra = [-18, 0, 24], rb = [18, 0, 24];
+  s += poly([[-34, -16, 16], [34, -16, 16], rb, ra], P.slate.top, P.ink, 1.0);
+  s += poly([[-34, -16, 16], ra, [-34, 16, 16]], P.slate.top, P.ink, 1.0);
+  s += poly([[34, -16, 16], [34, 16, 16], rb], P.slate.edge, P.ink, 1.0);
+  s += poly([ra, rb, [34, 16, 16], [-34, 16, 16]], P.slate.edge, P.ink, 1.0);
+  s += rawPrism(-6, -6, 12, 12, 16, 22, P.stone, P.slate.top, 1.0);
+  s += domeCap(0, 0, 7, 22, P.slate);
+  s += rawPrism(-17, 16, 34, 6, 0, 18, P.stone, P.stone.light, 1.0);
+  s += poly([[-17, 22, 18], [17, 22, 18], [0, 22, 26]], P.slate.top, P.ink, 1.0);
+  s += plaque('CITY MUSEUM');
+  return s;
+}
+function museumStudy() {
+  const parts = [];
+  const hallDepth = depthOfBox(-34, -16, 0, 34, 16, 24);
+  parts.push(part(sitePad(88, 50), -1000));
+  parts.push(part(
+    hippedHall(-34, -16, 68, 32, 0, 16, 8, P.stone, P.slate, {
+      windowsSW: (x0, y0, x1, y1) =>
+        isoArchedWindows(x0 + 2, y0, -18, y1, 3, 13.5, 2, P.window) +
+        isoArchedWindows(18, y0, x1 - 2, y1, 3, 13.5, 2, P.window),
+      windowsSE: (x0, y0, x1, y1) => isoArchedWindows(x0, y0 - 2, x1, y1 + 2, 3, 13.5, 4, P.window)
+    }),
+    hallDepth,
+  ));
+  // The drum is seated on the hip ridge with a saddle skirt that follows the
+  // front roof slope, closed by a collar ring; a short cylindrical band with
+  // curved-surface windows then carries the dome. All mounted parts inherit the
+  // host depth so a tall volume never outranks its own roof.
+  const ridgeZ = 16 + 8, drumZ = 25.2, drumTop = 28.6;
+  parts.push(part(drumSaddle(0, 0, 6, ridgeZ, 8 / 17.3, drumZ, P.stone), hallDepth + 0.2));
+  parts.push(part(cylinderWorld(0, 0, 6, drumZ, drumTop, P.stone), hallDepth + 0.3));
+  parts.push(part(cylinderArchedWindows(0, 0, 6, drumZ + 0.4, drumTop - 0.4, 3, P.window), hallDepth + 0.4));
+  parts.push(part(domeCap3D(0, 0, 7.5, drumTop, P.copper), hallDepth + 0.5));
+  parts.push(part(classicalPortico(0, 16, 34, 6, 0, 18, 8, 6, P.stone, P.slate), hallDepth + 0.6));
+  parts.push(part(plaque('CITY MUSEUM'), 1000));
+  return paint(parts);
+}
+cards.push({
+  title: '10. City Museum — portico & shaded dome',
+  why: 'The live museum draws its drum as a square box from eaves height over the hip roof and its portico as a box with a floating pediment. The study seats a cylindrical drum on the ridge and gives the portico real columns and a pitched pediment; the dome is a shaded hemisphere with curved latitude/meridian ribs.',
+  current: museumCurrent(), study: museumStudy(),
+  currentLabel: 'Current (Live)', studyLabel: 'Study · Portico + Dome',
+  capCurrent: 'Hip-roof box, square drum from z = 16 over the z = 24 ridge, box portico with a floating triangle.',
+  capStudy: 'Hipped hall with arched windows; cylindrical drum on a saddle join with curved-surface arched windows, carrying a shaded ribbed copper dome; six-column portico with steps, entablature and a gabled pediment.'
+});
+
+/* ================================================================== *
+ * CARD 11 — UNIVERSITY
+ * ================================================================== */
+function universityCurrent() {
+  let s = sitePad(88, 50);
+  s += rawPrism(-36, -15, 12, 30, 0, 14, P.stone, P.slate.edge, 1.0);
+  s += rawPrism(24, -15, 12, 30, 0, 14, P.stone, P.slate.edge, 1.0);
+  s += rawPrism(-24, -15, 48, 30, 0, 18, P.stone, P.slate.edge, 1.0);
+  s += poly([[-24, -15, 18], [24, -15, 18], [24, 0, 29], [-24, 0, 29]], P.slate.top, P.ink, 1.0);
+  s += poly([[-24, 0, 29], [24, 0, 29], [24, 15, 18], [-24, 15, 18]], P.slate.edge, P.ink, 1.0);
+  s += poly([[24, -15, 18], [24, 15, 18], [24, 0, 29]], P.stone.mid, P.ink, 1.0);
+  s += rawPrism(-7, -7, 14, 14, 18, 40, P.stone, P.slate.top, 1.0);
+  s += isoClock(0, 7, 32, 3.2, 'sw');
+  s += spireCap(0, 0, 7, 40, 10, P.slate, false);
+  s += plaque('UNIVERSITY');
+  return s;
+}
+function universityStudy() {
+  const parts = [];
+  parts.push(part(sitePad(88, 50), -1000));
+  // West wing is farther, east wing nearer: each gabled volume gets its own
+  // depth key so the hall can sit between them at their shared x planes.
+  parts.push(part(
+    gabledHall(-36, -15, 12, 30, 0, 14, 5, 'y', P.stone, P.slate, {
+      overhang: 0.9,
+      windowsSW: (x0, y0, x1, y1) => isoArchedWindows(x0 + 2, y0, x1 - 2, y1, 3, 12, 1, P.window),
+      windowsSE: (x0, y0, x1, y1) => isoArchedWindows(x0, y0 - 2, x1, y1 + 2, 3, 12, 3, P.window)
+    }),
+    depthOfBox(-36, -15, 0, -24, 15, 19),
+  ));
+  const hallDepth = depthOfBox(-24, -15, 0, 24, 15, 29);
+  parts.push(part(
+    gabledHall(-24, -15, 48, 30, 0, 18, 11, 'x', P.stone, P.slate, {
+      windowsSW: (x0, y0, x1, y1) =>
+        isoArchedWindows(x0 + 3, y0, -9, y1, 3.5, 15.5, 2, P.window) +
+        isoArchedWindows(9, y0, x1 - 3, y1, 3.5, 15.5, 2, P.window),
+      windowsSE: (x0, y0, x1, y1) => isoArchedWindows(x0, 11, x1, -11, 3.5, 15.5, 3, P.window)
+    }),
+    hallDepth,
+  ));
+  // Saddle tower is mounted on the hall ridge: host depth + epsilon.
+  parts.push(part(
+    saddleTower(0, 0, 14, 14, 18, 11, 15, 40, P.stone, P.slate, {
+      belfry: true, clockZ: 33, clockR: 3.0, spireH: 10
+    }),
+    hallDepth + 0.2,
+  ));
+  // East wing is nearer than the hall, so it is drawn after it (flush join).
+  parts.push(part(
+    gabledHall(24, -15, 12, 30, 0, 14, 5, 'y', P.stone, P.slate, {
+      overhang: 0.9,
+      windowsSE: (x0, y0, x1, y1) => isoArchedWindows(x0, y0 - 2, x1, y1 + 2, 3, 12, 3, P.window)
+    }),
+    depthOfBox(24, -15, 0, 36, 15, 19),
+  ));
+  parts.push(part(plaque('UNIVERSITY'), 1000));
+  return paint(parts);
+}
+cards.push({
+  title: '11. University — quadrangle wings & saddle clock tower',
+  why: 'The live university is two flat wings plus a hall with a tower drawn from eaves height over the roof. The study gives the wings pitched roofs and seats the clock tower on the hall ridge.',
+  current: universityCurrent(), study: universityStudy(),
+  currentLabel: 'Current (Live)', studyLabel: 'Study · Quadrangle',
+  capCurrent: 'Flat-topped wings, seamed hall gable, tower prism from z = 18 over the z = 29 ridge.',
+  capStudy: 'Gabled side wings flush with the hall front wall; continuous hall gable with arched windows; saddle clock tower with belfry, clock and spire.'
+});
+
+/* ================================================================== *
+ * CARD 12 — GRAND THEATRE
+ * ================================================================== */
+function theatreCurrent() {
+  let s = sitePad(84, 48);
+  s += cylinderWorld(0, -8, 12, 0, 20, P.stone);
+  s += domeCap(0, -8, 10, 20, P.slate);
+  s += rawPrism(-22, -11, 44, 22, 0, 18, P.stone, P.slate.edge, 1.0);
+  s += rawPrism(-22, 11, 44, 4, 0, 12, P.stone, P.stone.light, 0.9);
+  s += poly([[-22, 15, 12], [22, 15, 12], [0, 15, 20]], P.slate.top, P.ink, 1.0);
+  s += rawPrism(-6, -16, 12, 10, 20, 30, P.stone, P.slate.edge, 0.9);
+  s += plaque('GRAND THEATRE');
+  return s;
+}
+function theatreStudy() {
+  const parts = [];
+  parts.push(part(sitePad(84, 48), -1000));
+  // Fly tower at the rear: farthest depth key, so the drum/dome in front of it
+  // can cover its lower gable rather than the gable cutting across the dome.
+  parts.push(part(
+    gabledHall(-7, -20, 14, 10, 0, 28, 5, 'y', P.stone, P.slate, { overhang: 0.9 }),
+    depthOfBox(-7, -20, 0, 7, -10, 33),
+  ));
+  const drumDepth = depthOfBox(-12, -18, 0, 12, 6, 19);
+  parts.push(part(cylinderWorld(0, -6, 12, 0, 19, P.stone), drumDepth));
+  // Same shaded hemisphere as the museum, not the old flat half-ellipse.
+  parts.push(part(domeCap3D(0, -6, 10.5, 19, P.copper), drumDepth + 0.2));
+  const facadeDepth = depthOfBox(-22, -8, 0, 22, 11, 22);
+  parts.push(part(
+    hippedHall(-22, -8, 44, 19, 0, 17, 5, P.stone, P.slate, {
+      windowsSW: (x0, y0, x1, y1) =>
+        isoArchedWindows(x0 + 2, y0, -12, y1, 3, 14, 1, P.window) +
+        isoArchedWindows(12, y0, x1 - 2, y1, 3, 14, 1, P.window)
+    }),
+    facadeDepth,
+  ));
+  parts.push(part(classicalPortico(0, 11, 26, 5, 0, 14, 6, 4, P.stone, P.slate), facadeDepth + 0.3));
+  // Marquee is a 3D canopy tied to the portico lintel, not a floating 2D quad.
+  parts.push(part(marqueeCanopy(-14, 14, 16, 19, 9.2, 7.0, P.clay), facadeDepth + 0.5));
+  parts.push(part(plaque('GRAND THEATRE'), 1000));
+  return paint(parts);
+}
+cards.push({
+  title: '12. Grand Theatre — portico, dome & fly tower',
+  why: 'The live theatre is a drum + dome behind a flat front box with a floating pediment and a box fly tower. The study ties them into one building with a hipped facade, a real portico, a marquee and a gabled fly tower.',
+  current: theatreCurrent(), study: theatreStudy(),
+  currentLabel: 'Current (Live)', studyLabel: 'Study · Facade + Dome',
+  capCurrent: 'Cylinder drum + dome, flat front box, box portico with floating triangle, box fly tower.',
+  capStudy: 'Gabled fly tower at the rear, shaded ribbed copper dome over the auditorium drum, hipped facade with arched windows, four-column portico and a 3D clay marquee canopy with fascia, lamps and lintel rods.'
+});
+
+/* ================================================================== *
+ * CARD 13 — GASWORKS
+ * ================================================================== */
+function gasworksCurrent() {
+  let s = sitePad(84, 48);
+  s += cylinderWorld(-12, -2, 15, 0, 24, P.stone);
+  s += domeCap(-12, -2, 15, 24, P.slate);
+  s += rawPrism(10, -8, 20, 16, 0, 16, P.stone, P.slate.edge, 1.0);
+  s += rawPrism(26, -6, 4, 4, 0, 44, P.stone, P.ink, 0.7);
+  s += plaque('GASWORKS');
+  return s;
+}
+function gasworksStudy() {
+  const parts = [];
+  parts.push(part(sitePad(84, 48), -1000));
+  // Chimney stands behind the retort house. Its depth is keyed to the roof plane
+  // rather than the flue top: the nearer house covers its base, so no buried
+  // flue wall paints over the sawtooth roof.
+  parts.push(part(
+    rawPrism(24, -13, 4, 4, 0, 42, P.brick, P.ink, 0.7) +
+    rawPrism(23.4, -13.6, 5.2, 5.2, 42, 44, P.brick, P.ink, 0.6),
+    depthOfBox(24, -13, 0, 28, -9, 19),
+  ));
+  const holderDepth = depthOfBox(-28, -17, 0, 2, 13, 24);
+  parts.push(part(cylinderWorld(-13, -2, 15, 0, 24, P.stone), holderDepth));
+  // A low shaded ellipsoidal crown (rise 6), not a flat half-ellipse disc.
+  parts.push(part(domeCap3D(-13, -2, 15, 24, P.slate, 11), holderDepth + 0.2));
+
+  let retort = rawPrism(8, -9, 22, 18, 0, 14, P.brick, null, 0.95);
+  retort += isoArchedWindows(9, 9, 29, 9, 3, 12, 3, P.window);
+  for (let i = 0; i < 3; i++) {
+    const sx = 8 + i * 7.3;
+    retort += poly([[sx, 9, 14], [sx + 7.3, 9, 14], [sx + 7.3, 9, 19], [sx, 9, 19]], P.glass.top, P.ink, 0.7);
+    retort += poly([[sx, 9, 19], [sx + 7.3, 9, 19], [sx + 7.3, -9, 14], [sx, -9, 14]], P.slate.top, P.ink, 0.7);
+    for (const t of [1 / 3, 2 / 3]) {
+      const bx = sx + 7.3 * t;
+      retort += seg([bx, 9, 14], [bx, 9, 19], P.glass.rib, 0.55);
+    }
+    retort += seg([sx, 9, 19], [sx + 7.3, 9, 19], P.ink, 0.8);
+    const yc = -2, zc = 14 + ((yc + 9) / 18) * 5;
+    retort += seg([sx, yc, zc], [sx + 7.3, yc, zc], P.slate.edge, 0.55);
+  }
+  // SE end wall closes the sawtooth profile: without this triangular cap the
+  // last bay shows a paper-coloured void under its roof slope from the side.
+  const xEnd = 8 + 3 * 7.3;
+  retort += poly([[xEnd, 9, 14], [xEnd, 9, 19], [xEnd, -9, 14]], P.brick.dark, P.ink, 0.85);
+  retort += seg([xEnd, -9, 14], [xEnd, 9, 14], P.ink, 0.8);
+  parts.push(part(retort, depthOfBox(8, -9, 0, 30, 9, 19)));
+  parts.push(part(plaque('GASWORKS'), 1000));
+  return paint(parts);
+}
+cards.push({
+  title: '13. Gasworks — ribbed gasholder & sawtooth retort house',
+  why: 'The live gasworks is a plain cylinder + dome beside a flat box and a chimney. The study adds guide ribs and lift bands to the holder, and a brick retort house with a glazed sawtooth roof and a capped chimney.',
+  current: gasworksCurrent(), study: gasworksStudy(),
+  currentLabel: 'Current (Live)', studyLabel: 'Study · Holder + Retorts',
+  capCurrent: 'Plain cylinder with dome, flat-topped retort box, bare chimney.',
+  capStudy: 'Gasholder with vertical guide ribs, lift bands and a low shaded domed crown; brick retort house with arched windows and three glazed sawtooth lights with glazing bars; capped brick chimney rising behind the roof line.'
+});
+
+/* ================================================================== *
+ * CARD 14 — PLAYER TOKENS (human figures)
+ * ================================================================== */
+function tokenCurrent() {
+  let s = sitePad(76, 44);
+  const c = iso(0, 2, 0), r = 16;
+  s += `<ellipse cx="${c[0]}" cy="${c[1] + 3}" rx="${r + 2}" ry="${r * 0.55 + 2}" fill="${P.ink}" opacity=".25"/>`;
+  s += `<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="${P.fugitive}" stroke="${P.dark}" stroke-width="1.8"/>`;
+  s += `<circle cx="${c[0]}" cy="${c[1]}" r="${r - 4}" fill="none" stroke="#f3e3c8" stroke-width="1.1"/>`;
+  s += `<text x="${c[0]}" y="${c[1] + 4.5}" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="13" fill="${P.paper}">F</text>`;
+  s += plaque('PLAYER TOKEN');
+  return s;
+}
+function tokenStudy() {
+  let s = sitePad(76, 44);
+  s += humanFigure(-13, 2, 'fugitive');
+  s += humanFigure(13, 2, 'agent');
+  s += plaque('PLAYER TOKEN');
+  return s;
+}
+cards.push({
+  title: '14. Player Tokens — human-figure pawns',
+  why: 'The director wants tokens to read as people, not abstract pawns — while keeping the coloured base ring and shadow that separate players from ambient city furniture.',
+  current: tokenCurrent(), study: tokenStudy(),
+  currentLabel: 'Current · Flat Disc', studyLabel: 'Study · Human Figures',
+  capCurrent: 'Flat 2D numbered disc with an inner ring.',
+  capStudy: '3D pawns shaped as people: Fugitive in a long coat and fedora (red), Agent in uniform and peaked cap (blue), each on a cream base ring with a coloured inner disc and a soft shadow.'
+});
+
+// Director approval 2026-11-20 (decision 0034): both variants of the three civic
+// landmarks are kept as a pool for seeded random selection at map generation.
+cards[0].approved = 'Approved · A + B kept for seeded random pick';
+cards[1].approved = 'Approved · A + B kept for seeded random pick';
+cards[2].approved = 'Approved · A + B kept for seeded random pick';
+
+const verdicts = {};
+function render() {
+  const host = document.getElementById('cards');
+  host.innerHTML = '';
+  cards.forEach((card, idx) => {
+    const el = document.createElement('section');
+    el.className = 'card';
+    const variants = [
+      ['current', card.current, card.currentLabel || 'Current'],
+      ['study', card.study, card.studyLabel || 'Study A']
+    ];
+    if (card.second) variants.push(['second', card.second, card.secondLabel || 'Study B']);
+
+    let panels = '<div class="panels">';
+    variants.forEach(v => {
+      panels += `<div class="panel"><h3><span>${v[2]}</span></h3><svg viewBox="0 0 260 175">${v[1]}</svg></div>`;
+    });
+    panels += '</div>';
+
+    let caps = `<p class="cap"><b>${variants[0][2]}:</b> ${card.capCurrent}</p>` +
+               `<p class="cap"><b>${variants[1][2]}:</b> ${card.capStudy}</p>`;
+    if (card.second) caps += `<p class="cap"><b>${variants[2][2]}:</b> ${card.capSecond}</p>`;
+
+    const vCur = verdicts[idx] || '';
+    el.innerHTML = `<h2>${card.title}${card.approved ? `<span class="badge">✓ ${card.approved}</span>` : ''}</h2><p class="why">${card.why}</p>${panels}${caps}
+      <div class="vote">
+        <button data-card="${idx}" data-v="Prefer Study A" class="${vCur === 'Prefer Study A' ? 'on' : ''}">${card.second ? 'Prefer Study A' : 'Prefer Study'}</button>
+        ${card.second ? `<button data-card="${idx}" data-v="Prefer Study B" class="${vCur === 'Prefer Study B' ? 'on' : ''}">Prefer Study B</button>` : ''}
+        <button data-card="${idx}" data-v="Keep Current" class="${vCur === 'Keep Current' ? 'on' : ''}">Keep Current</button>
+        <button data-card="${idx}" data-v="Iterate further" class="${vCur === 'Iterate further' ? 'on' : ''}">Iterate further</button>
+        <span class="tag">${vCur ? '✓ ' + vCur : ''}</span>
+      </div>`;
+    host.appendChild(el);
+  });
+  host.querySelectorAll('.vote button').forEach(b => b.addEventListener('click', () => {
+    const i = b.dataset.card, v = b.dataset.v;
+    verdicts[i] = verdicts[i] === v ? null : v;
+    render();
+  }));
+  updateNotes();
+}
+function updateNotes() {
+  const lines = cards.map((c, i) => verdicts[i] ? c.title.split(' — ')[0] + ': ' + verdicts[i] : null).filter(Boolean);
+  document.getElementById('notes').textContent = lines.length ? lines.join('  ·  ') : 'No verdicts yet.';
+}
+document.getElementById('copy').addEventListener('click', () => {
+  navigator.clipboard.writeText(document.getElementById('notes').textContent);
+});
+render();
+</script>
+</body>
+</html>

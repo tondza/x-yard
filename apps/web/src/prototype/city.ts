@@ -114,6 +114,20 @@ export interface Tree {
   readonly r: number;
 }
 
+export type ShedKind = 'gardenShed' | 'kiosk' | 'hut' | 'shed';
+
+export interface Shed {
+  readonly key: string;
+  /** Centre in map coordinates. */
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly d: number;
+  readonly height: number;
+  readonly kind: ShedKind;
+  readonly hash: number;
+}
+
 /** Period street furniture. Tiny, desaturated and never on a station. */
 export type FurnitureKind = 'lamp' | 'cab' | 'railing' | 'bollard';
 
@@ -153,6 +167,28 @@ const PROVISIONAL_WIDTH_JITTER_RANGE = 0.44;
 const PROVISIONAL_MIN_FOOTPRINT = 16;
 const PROVISIONAL_MIN_HOUSE_SIDE = 5;
 const PROVISIONAL_TRIPLE_RUN_CHANCE = 0.55;
+const PROVISIONAL_SHED_PARK_CHANCE = 0.8;
+const PROVISIONAL_SHED_PARK_MIN_WIDTH = 24;
+const PROVISIONAL_SHED_PARK_MIN_DEPTH = 18;
+const PROVISIONAL_SHED_INSET = 7;
+const PROVISIONAL_SHED_MARGIN = 2;
+const PROVISIONAL_SHED_EDGE_MARGIN = 2;
+const PROVISIONAL_SHED_PARTIAL_CHANCE = 0.65;
+const PROVISIONAL_SHED_DENSE_CHANCE = 0.16;
+const PROVISIONAL_SHED_KIOSK_CHANCE = 0.4;
+const PROVISIONAL_SHED_HUT_CHANCE = 0.45;
+const PROVISIONAL_SHED_HUT_PARTIAL_CHANCE = 0.75;
+const PROVISIONAL_SHED_MAX_ATTEMPTS = 40;
+const PROVISIONAL_SHED_SIZES = {
+  kiosk: { w: [4, 6], d: [3.5, 5], height: [2.6, 3.8] },
+  hut: { w: [5, 7.5], d: [4, 6], height: [3.4, 5.2] },
+  shed: { w: [6, 9], d: [4.5, 6.5], height: [3.4, 5.2] },
+  gardenShed: { w: [4.5, 6.5], d: [3.5, 5], height: [3, 4.2] },
+} as const;
+const PROVISIONAL_TREE_LOT_INSET = 6;
+const PROVISIONAL_TREE_LOT_RADIUS_MIN = 3.5;
+const PROVISIONAL_TREE_LOT_RADIUS_RANGE = 3;
+const PROVISIONAL_TREE_LOT_CLEARANCE = 2;
 
 /* Roof rise is a fraction of the shorter footprint edge. */
 const ROOF_PITCH: Readonly<Record<HouseType, number>> = {
@@ -612,26 +648,181 @@ export function buildingsForMap(map: GeneratedMap): readonly Building[] {
   return buildings.sort((left, right) => left.y + left.h - (right.y + right.h));
 }
 
-/** Trees in parks only: a random point in a built block can land on a roof. */
-export function treesForMap(map: GeneratedMap): readonly Tree[] {
-  const trees: Tree[] = [];
+/**
+ * Small outbuildings for lots and parks. They fill gaps that would otherwise
+ * read as bare ground, but stay out of dense blocks and clear of footprints.
+ */
+export function structuresForMap(map: GeneratedMap): readonly Shed[] {
+  const structures: Shed[] = [];
+  const landmarkBlocks = new Set(map.city.landmarks.map((landmark) => landmark.blockId));
 
   for (const block of map.city.blocks) {
-    const random = makeRandom(hashString(`trees-${block.id}`) ^ map.seed);
+    const random = makeRandom(hashString(`structures-${block.id}`) ^ map.seed);
+    const bounds = blockBounds(block);
+    const width = bounds.maxX - bounds.minX;
+    const depth = bounds.maxY - bounds.minY;
+    const area = width * depth;
+
     if (block.kind === 'park') {
-      const bounds = blockBounds(block);
-      const count = 5 + Math.floor(random() * 5);
-      for (let index = 0; index < count; index += 1) {
-        trees.push({
-          key: `${block.id}-tree-${index}`,
-          x: bounds.minX + 7 + random() * Math.max(1, bounds.maxX - bounds.minX - 14),
-          y: bounds.minY + 7 + random() * Math.max(1, bounds.maxY - bounds.minY - 14),
-          r: 3.5 + random() * 3,
+      if (
+        random() < PROVISIONAL_SHED_PARK_CHANCE &&
+        width >= PROVISIONAL_SHED_PARK_MIN_WIDTH &&
+        depth >= PROVISIONAL_SHED_PARK_MIN_DEPTH
+      ) {
+        const size = PROVISIONAL_SHED_SIZES.gardenShed;
+        structures.push({
+          key: `${block.id}-garden-shed`,
+          x: bounds.minX + PROVISIONAL_SHED_INSET + random() * Math.max(1, width - PROVISIONAL_SHED_INSET * 2),
+          y: bounds.minY + PROVISIONAL_SHED_INSET + random() * Math.max(1, depth - PROVISIONAL_SHED_INSET * 2),
+          w: size.w[0] + random() * (size.w[1] - size.w[0]),
+          d: size.d[0] + random() * (size.d[1] - size.d[0]),
+          height: size.height[0] + random() * (size.height[1] - size.height[0]),
+          kind: 'gardenShed',
+          hash: Math.floor(random() * 1000),
         });
       }
       continue;
     }
 
+    if (landmarkBlocks.has(block.id)) continue;
+
+    const buildings = buildingsForBlock(block, map.seed);
+    const coverage =
+      area === 0 ? 0 : buildings.reduce((sum, building) => sum + building.w * building.h, 0) / area;
+    const desired =
+      buildings.length === 0
+        ? 1
+        : buildings.length <= 2 && coverage < 0.55 && random() < PROVISIONAL_SHED_PARTIAL_CHANCE
+          ? 1
+          : buildings.length <= 4 && random() < PROVISIONAL_SHED_DENSE_CHANCE
+            ? 1
+            : 0;
+    if (desired === 0) continue;
+
+    const kind: ShedKind =
+      buildings.length === 0
+        ? random() < PROVISIONAL_SHED_HUT_CHANCE
+          ? 'hut'
+          : 'shed'
+        : random() < PROVISIONAL_SHED_KIOSK_CHANCE
+          ? 'kiosk'
+          : random() < PROVISIONAL_SHED_HUT_PARTIAL_CHANCE
+            ? 'hut'
+            : 'shed';
+    const size = PROVISIONAL_SHED_SIZES[kind];
+    const inset = PROVISIONAL_SHED_INSET;
+    const spanX = Math.max(1, width - inset * 2);
+    const spanY = Math.max(1, depth - inset * 2);
+    let placed = 0;
+    let attempts = 0;
+    while (placed < desired && attempts < PROVISIONAL_SHED_MAX_ATTEMPTS) {
+      attempts += 1;
+      const w = size.w[0] + random() * (size.w[1] - size.w[0]);
+      const d = size.d[0] + random() * (size.d[1] - size.d[0]);
+      const x = bounds.minX + inset + random() * spanX;
+      const y = bounds.minY + inset + random() * spanY;
+      const margin = Math.max(w, d) / 2 + PROVISIONAL_SHED_MARGIN;
+      if (
+        x - w / 2 < bounds.minX + PROVISIONAL_SHED_EDGE_MARGIN ||
+        x + w / 2 > bounds.maxX - PROVISIONAL_SHED_EDGE_MARGIN ||
+        y - d / 2 < bounds.minY + PROVISIONAL_SHED_EDGE_MARGIN ||
+        y + d / 2 > bounds.maxY - PROVISIONAL_SHED_EDGE_MARGIN
+      ) continue;
+      const clear = !buildings.some(
+        (building) =>
+          x + w / 2 + margin > building.x &&
+          x - w / 2 - margin < building.x + building.w &&
+          y + d / 2 + margin > building.y &&
+          y - d / 2 - margin < building.y + building.h,
+      );
+      if (!clear) continue;
+      structures.push({
+        key: `${block.id}-shed-${placed}`,
+        x,
+        y,
+        w,
+        d,
+        height: size.height[0] + random() * (size.height[1] - size.height[0]),
+        kind,
+        hash: Math.floor(random() * 1000),
+      });
+      placed += 1;
+    }
+  }
+
+  return structures;
+}
+
+/**
+ * Trees for parks and for built blocks. Built blocks get a handful of planting
+ * spots in the lots between/around houses, never on a footprint or a shed;
+ * empty blocks get more. Landmark blocks are left clear so the landmark reads.
+ */
+export function treesForMap(map: GeneratedMap): readonly Tree[] {
+  const trees: Tree[] = [];
+  const landmarkBlocks = new Set(map.city.landmarks.map((landmark) => landmark.blockId));
+  const structures = structuresForMap(map);
+
+  for (const block of map.city.blocks) {
+    const random = makeRandom(hashString(`trees-${block.id}`) ^ map.seed);
+    const bounds = blockBounds(block);
+
+    if (block.kind === 'park') {
+      const count = 5 + Math.floor(random() * 5);
+      for (let index = 0; index < count; index += 1) {
+        const x = bounds.minX + 7 + random() * Math.max(1, bounds.maxX - bounds.minX - 14);
+        const y = bounds.minY + 7 + random() * Math.max(1, bounds.maxY - bounds.minY - 14);
+        const r = 3.5 + random() * 3;
+        const clearOfStructures = !structures.some(
+          (structure) =>
+            x + r + PROVISIONAL_TREE_LOT_CLEARANCE > structure.x - structure.w / 2 &&
+            x - r - PROVISIONAL_TREE_LOT_CLEARANCE < structure.x + structure.w / 2 &&
+            y + r + PROVISIONAL_TREE_LOT_CLEARANCE > structure.y - structure.d / 2 &&
+            y - r - PROVISIONAL_TREE_LOT_CLEARANCE < structure.y + structure.d / 2,
+        );
+        if (!clearOfStructures) continue;
+        trees.push({ key: `${block.id}-tree-${index}`, x, y, r });
+      }
+      continue;
+    }
+
+    if (landmarkBlocks.has(block.id)) continue;
+
+    const blockBuildings = buildingsForBlock(block, map.seed);
+    const desired =
+      blockBuildings.length === 0
+        ? 3 + Math.floor(random() * 3)
+        : random() < 0.5
+          ? 1 + Math.floor(random() * 2)
+          : 0;
+    const inset = PROVISIONAL_TREE_LOT_INSET;
+    const spanX = Math.max(1, bounds.maxX - bounds.minX - inset * 2);
+    const spanY = Math.max(1, bounds.maxY - bounds.minY - inset * 2);
+    let placed = 0;
+    let attempts = 0;
+    while (placed < desired && attempts < desired * 12) {
+      attempts += 1;
+      const x = bounds.minX + inset + random() * spanX;
+      const y = bounds.minY + inset + random() * spanY;
+      const r = PROVISIONAL_TREE_LOT_RADIUS_MIN + random() * PROVISIONAL_TREE_LOT_RADIUS_RANGE;
+      const clearOfBuildings = !blockBuildings.some(
+        (building) =>
+          x > building.x - r - PROVISIONAL_TREE_LOT_CLEARANCE &&
+          x < building.x + building.w + r + PROVISIONAL_TREE_LOT_CLEARANCE &&
+          y > building.y - r - PROVISIONAL_TREE_LOT_CLEARANCE &&
+          y < building.y + building.h + r + PROVISIONAL_TREE_LOT_CLEARANCE,
+      );
+      const clearOfStructures = !structures.some(
+        (structure) =>
+          x + r + PROVISIONAL_TREE_LOT_CLEARANCE > structure.x - structure.w / 2 &&
+          x - r - PROVISIONAL_TREE_LOT_CLEARANCE < structure.x + structure.w / 2 &&
+          y + r + PROVISIONAL_TREE_LOT_CLEARANCE > structure.y - structure.d / 2 &&
+          y - r - PROVISIONAL_TREE_LOT_CLEARANCE < structure.y + structure.d / 2,
+      );
+      if (!clearOfBuildings || !clearOfStructures) continue;
+      trees.push({ key: `${block.id}-tree-${placed}`, x, y, r });
+      placed += 1;
+    }
   }
 
   return trees;

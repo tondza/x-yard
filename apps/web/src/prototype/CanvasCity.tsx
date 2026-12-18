@@ -19,11 +19,18 @@ import type { GeneratedMap, GraphEdge, LandmarkModel, MapPoint } from '@x-yard/m
 import {
   buildingsForMap,
   furnitureForMap,
+  structuresForMap,
   treesForMap,
   type Building,
   type Furniture,
+  type Shed,
   type Tree,
 } from './city';
+import {
+  drawCathedralArt, drawChurchArt, drawGasworksArt, drawGardensArt, drawHospitalArt,
+  drawMarketArt, drawMuseumArt, drawOldSquareArt, drawSportsGroundArt, drawStationArt,
+  drawTheatreArt, drawTownHallArt, drawUniversityArt,
+} from './landmarkArt';
 import type { RtsTheme, WallPalette } from '../lab/rts/rtsTheme';
 import {
   NETWORK_STYLE,
@@ -68,6 +75,8 @@ interface LandmarkRec {
   readonly landmark: LandmarkModel;
   readonly depth: number;
   readonly box: Box;
+  /** Seeded A/B pick for landmarks with an approved variant pool. */
+  readonly variant: number;
 }
 
 interface TreeRec {
@@ -82,15 +91,25 @@ interface FurnitureRec {
   readonly box: Box;
 }
 
+interface ShedRec {
+  readonly shed: Shed;
+  readonly depth: number;
+  readonly box: Box;
+}
+
 interface StreetRec {
   readonly path: readonly MapPoint[];
   readonly width: number;
+  readonly rank: 0 | 1 | 2;
   readonly box: Box;
 }
 
 interface BlockRec {
   readonly points: readonly MapPoint[];
   readonly park: boolean;
+  readonly id: string;
+  /** 0 grass, 1 dirt, 2 pale grass; deterministic per block and seed. */
+  readonly tone: number;
   readonly box: Box;
 }
 
@@ -157,7 +176,6 @@ const PROVISIONAL_SHADOW_OFFSET_X = 14;
 const PROVISIONAL_SHADOW_OFFSET_Y = 7;
 const PROVISIONAL_SHADOW_HATCH_ALPHA = 0.22;
 const PROVISIONAL_SHADOW_TINT_ALPHA = 0.04;
-const PROVISIONAL_PORTICO_DEPTH = 6;
 
 const PROVISIONAL_FACADE = {
   u0: 0.14,
@@ -190,178 +208,18 @@ const PROVISIONAL_FURNITURE = {
   bollardRadius: 0.9,
 } as const;
 
-const PROVISIONAL_CATHEDRAL = {
-  naveW: 70,
-  naveH: 34,
-  naveZ: 18,
-  roofRise: 13,
-  towerW: 16,
-  towerZ: 44,
-  spireZ: 62,
-  roseR: 4.6,
-  buttresses: 6,
-} as const;
 
-const PROVISIONAL_STATION = {
-  baseW: 76,
-  baseH: 34,
-  baseZ: 15,
-  shedH: 24,
-  shedArch: 13,
-  shedSteps: 8,
-  towerW: 12,
-  towerZ: 36,
-  clockZ: 28,
-  clockR: 3.2,
-} as const;
-
-const PROVISIONAL_MARKET = {
-  baseW: 62,
-  baseH: 30,
-  baseZ: 12,
-  roofRise: 14,
-  lanternW: 12,
-  lanternZ: 30,
-  lanternTip: 38,
-  stallW: 8,
-  stallH: 6,
-  stalls: 4,
-} as const;
-
-const PROVISIONAL_SQUARE = {
-  padRx: 28,
-  padRy: 13,
-  basinR: 11,
-  basinZ: 0.6,
-  plinth: 10,
-  obeliskHalf: 2.2,
-  obeliskZ: 24,
-  tipZ: 34,
-} as const;
 
 const PROVISIONAL_SPORTS = {
-  rx: 34,
-  ry: 17,
-  pitchRx: 24,
-  pitchRy: 11,
-  standW: 38,
-  standH: 9,
-  standZ: 8,
-  railWidth: 2.2,
+  padHalfX: 50,
+  padHalfY: 26,
+  pitchHalfX: 26,
+  pitchHalfY: 11,
+  trackWidth: 4,
+  centreRadius: 6,
 } as const;
 
-const PROVISIONAL_TOWN_HALL = {
-  baseW: 68,
-  baseH: 34,
-  baseZ: 18,
-  roofRise: 11,
-  towerW: 15,
-  towerZ: 44,
-  clockZ: 36,
-  clockR: 3.6,
-  spireZ: 52,
-  porticoW: 28,
-  porticoD: 6,
-  porticoZ: 14,
-  pedimentRise: 7,
-  stepsH: 3,
-} as const;
 
-const PROVISIONAL_CHURCH = {
-  naveW: 46,
-  naveH: 24,
-  naveZ: 14,
-  roofRise: 12,
-  towerW: 12,
-  towerZ: 32,
-  spireZ: 46,
-  clockZ: 27,
-  clockR: 2.8,
-  windowZ: 8,
-} as const;
-
-const PROVISIONAL_GARDENS = {
-  padW: 66,
-  padH: 34,
-  pathW: 4,
-  hedgeH: 2.2,
-  hedgeW: 3,
-  bandstandHalf: 6,
-  bandstandZ: 8,
-  bandstandTip: 15,
-  trees: 4,
-} as const;
-
-const PROVISIONAL_HOSPITAL = {
-  rearW: 62,
-  rearH: 12,
-  rearZ: 16,
-  wingW: 16,
-  wingH: 20,
-  wingZ: 14,
-  centreW: 20,
-  centreH: 20,
-  centreZ: 22,
-  domeR: 6,
-  domeZ: 5,
-  chimneyW: 4,
-  chimneyZ: 34,
-} as const;
-
-const PROVISIONAL_MUSEUM = {
-  baseW: 68,
-  baseH: 32,
-  baseZ: 16,
-  roofRise: 8,
-  porticoW: 34,
-  porticoD: 6,
-  porticoZ: 18,
-  columns: 6,
-  pedimentRise: 8,
-  domeR: 7,
-  domeZ: 8,
-  drumW: 12,
-  drumZ: 22,
-} as const;
-
-const PROVISIONAL_UNIVERSITY = {
-  hallW: 48,
-  hallH: 30,
-  hallZ: 18,
-  roofRise: 11,
-  towerW: 14,
-  towerZ: 40,
-  spireZ: 50,
-  clockZ: 32,
-  clockR: 3.2,
-  wingW: 12,
-  wingZ: 14,
-} as const;
-
-const PROVISIONAL_THEATRE = {
-  frontW: 44,
-  frontH: 22,
-  frontZ: 18,
-  columns: 4,
-  pedimentRise: 8,
-  drumR: 12,
-  drumZ: 20,
-  domeZ: 6,
-  flyW: 12,
-  flyH: 10,
-  flyZ: 30,
-} as const;
-
-const PROVISIONAL_GASWORKS = {
-  holderR: 15,
-  holderZ: 24,
-  holderRibs: 8,
-  retortW: 20,
-  retortH: 16,
-  retortZ: 16,
-  chimneyW: 4,
-  chimneyZ: 44,
-} as const;
 
 function parseViewBox(viewBox: string): { x: number; y: number; width: number; height: number } | null {
   const parts = viewBox.trim().split(/\s+/).map(Number);
@@ -517,6 +375,55 @@ function ellipseWorld(
   for (let index = 0; index < steps; index += 1) {
     const angle = (index / steps) * Math.PI * 2;
     points.push(project(offsetX, x + Math.cos(angle) * rx, y + Math.sin(angle) * ry, z));
+  }
+  return points;
+}
+
+/** A stadium/capsule outline: two straight sides and two semicircular ends. */
+function stadiumWorld(
+  offsetX: number,
+  cx: number,
+  cy: number,
+  straightHalf: number,
+  radius: number,
+  z: number,
+  steps: number,
+): readonly P[] {
+  const points: P[] = [];
+  const push = (x: number, y: number) => points.push(project(offsetX, cx + x, cy + y, z));
+  const straightSteps = 2;
+  for (let index = 0; index <= straightSteps; index += 1) {
+    const t = index / straightSteps;
+    push(-straightHalf + 2 * straightHalf * t, -radius);
+  }
+  for (let index = 1; index <= steps; index += 1) {
+    const angle = -Math.PI / 2 + (Math.PI * index) / steps;
+    push(straightHalf + Math.cos(angle) * radius, Math.sin(angle) * radius);
+  }
+  for (let index = 1; index <= straightSteps; index += 1) {
+    const t = index / straightSteps;
+    push(straightHalf - 2 * straightHalf * t, radius);
+  }
+  for (let index = 1; index <= steps; index += 1) {
+    const angle = Math.PI / 2 + (Math.PI * index) / steps;
+    push(-straightHalf + Math.cos(angle) * radius, Math.sin(angle) * radius);
+  }
+  return points;
+}
+
+/** A true world circle, projected as a polygon rather than a screen ellipse. */
+function circleWorld(
+  offsetX: number,
+  cx: number,
+  cy: number,
+  radius: number,
+  z: number,
+  steps: number,
+): readonly P[] {
+  const points: P[] = [];
+  for (let index = 0; index < steps; index += 1) {
+    const angle = (index / steps) * Math.PI * 2;
+    points.push(project(offsetX, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, z));
   }
   return points;
 }
@@ -681,20 +588,63 @@ function drawGableRoof(
   const t3 = project(offsetX, x, y + h, z0);
   let a: P;
   let b: P;
+  // Far slope dark, near slope light — the same grammar as the approved
+  // landmark primitives. Courses and bargeboards keep the ridge reading as a
+  // roof, not a flat triangle.
   if (ridgeAxis === 'x') {
     a = project(offsetX, x, y + h / 2, z0 + rise);
     b = project(offsetX, x + w, y + h / 2, z0 + rise);
-    fillPoly(ctx, [t0, t1, b, a], lit, ink(theme), lineWidth);
-    fillPoly(ctx, [a, b, t2, t3], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [t0, t1, b, a], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [a, b, t2, t3], lit, ink(theme), lineWidth);
+    for (const t of [0.32, 0.62]) {
+      const cy = y + h / 2 + (h / 2) * t;
+      const cz = z0 + rise * (1 - t);
+      const left = project(offsetX, x, cy, cz);
+      const right = project(offsetX, x + w, cy, cz);
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.lineTo(right.x, right.y);
+      ctx.strokeStyle = shade;
+      ctx.lineWidth = lineWidth * 0.5;
+      ctx.stroke();
+    }
     // The near gable end is a wall face, not an opening: without it the roof
     // reads as an empty triangle from the side.
     fillPoly(ctx, [t1, t2, b], wall, ink(theme), lineWidth);
+    const vergeMid = project(offsetX, x + w, y + h / 2, z0 + rise);
+    ctx.beginPath();
+    ctx.moveTo(t1.x, t1.y);
+    ctx.lineTo(vergeMid.x, vergeMid.y);
+    ctx.lineTo(t2.x, t2.y);
+    ctx.strokeStyle = ink(theme);
+    ctx.lineWidth = lineWidth * 1.15;
+    ctx.stroke();
   } else {
     a = project(offsetX, x + w / 2, y, z0 + rise);
     b = project(offsetX, x + w / 2, y + h, z0 + rise);
-    fillPoly(ctx, [t0, a, b, t3], lit, ink(theme), lineWidth);
-    fillPoly(ctx, [a, t1, t2, b], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [t0, a, b, t3], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [a, t1, t2, b], lit, ink(theme), lineWidth);
+    for (const t of [0.32, 0.62]) {
+      const cx = x + w / 2 + (w / 2) * t;
+      const cz = z0 + rise * (1 - t);
+      const p0 = project(offsetX, cx, y, cz);
+      const p1 = project(offsetX, cx, y + h, cz);
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.strokeStyle = shade;
+      ctx.lineWidth = lineWidth * 0.5;
+      ctx.stroke();
+    }
     fillPoly(ctx, [t3, t2, b], wall, ink(theme), lineWidth);
+    const vergeMid = project(offsetX, x + w / 2, y + h, z0 + rise);
+    ctx.beginPath();
+    ctx.moveTo(t3.x, t3.y);
+    ctx.lineTo(vergeMid.x, vergeMid.y);
+    ctx.lineTo(t2.x, t2.y);
+    ctx.strokeStyle = ink(theme);
+    ctx.lineWidth = lineWidth * 1.15;
+    ctx.stroke();
   }
   ctx.save();
   ctx.globalAlpha = 0.5;
@@ -726,21 +676,43 @@ function drawHipRoof(
   const t2 = project(offsetX, x + w, y + h, z0);
   const t3 = project(offsetX, x, y + h, z0);
   const inset = Math.min(w, h) / 2;
+  // Back-to-front: far slopes shaded, near slopes lit (approved H2 study).
   if (w >= h) {
     const a = project(offsetX, x + inset, y + h / 2, z0 + rise);
     const b = project(offsetX, x + w - inset, y + h / 2, z0 + rise);
-    fillPoly(ctx, [t0, t1, b, a], lit, ink(theme), lineWidth);
-    fillPoly(ctx, [t0, a, t3], lit, ink(theme), lineWidth);
-    fillPoly(ctx, [t1, t2, b], shade, ink(theme), lineWidth);
-    fillPoly(ctx, [a, b, t2, t3], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [t0, t1, b, a], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [t0, a, t3], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [t1, t2, b], lit, ink(theme), lineWidth);
+    fillPoly(ctx, [a, b, t2, t3], lit, ink(theme), lineWidth);
+    for (const t of [0.35, 0.68]) {
+      const left = lerp(a, t3, t);
+      const right = lerp(b, t2, t);
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.lineTo(right.x, right.y);
+      ctx.strokeStyle = shade;
+      ctx.lineWidth = lineWidth * 0.5;
+      ctx.stroke();
+    }
   } else {
     const a = project(offsetX, x + w / 2, y + inset, z0 + rise);
     const b = project(offsetX, x + w / 2, y + h - inset, z0 + rise);
-    fillPoly(ctx, [t0, a, b, t3], lit, ink(theme), lineWidth);
-    fillPoly(ctx, [t0, t1, a], lit, ink(theme), lineWidth);
-    fillPoly(ctx, [a, t2, b], shade, ink(theme), lineWidth);
-    fillPoly(ctx, [a, t1, t2, b], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [t0, a, b, t3], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [t0, t1, a], shade, ink(theme), lineWidth);
+    fillPoly(ctx, [a, t2, b], lit, ink(theme), lineWidth);
+    fillPoly(ctx, [a, t1, t2, b], lit, ink(theme), lineWidth);
   }
+  ctx.save();
+  ctx.globalAlpha = 0.65;
+  ctx.strokeStyle = theme.sun;
+  ctx.lineWidth = lineWidth * 0.8;
+  ctx.beginPath();
+  const ridgeA = w >= h ? project(offsetX, x + inset, y + h / 2, z0 + rise) : project(offsetX, x + w / 2, y + inset, z0 + rise);
+  const ridgeB = w >= h ? project(offsetX, x + w - inset, y + h / 2, z0 + rise) : project(offsetX, x + w / 2, y + h - inset, z0 + rise);
+  ctx.moveTo(ridgeA.x, ridgeA.y);
+  ctx.lineTo(ridgeB.x, ridgeB.y);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawMansardRoof(
@@ -842,6 +814,62 @@ function roofRise(rec: BuildingRec): number {
   );
 }
 
+/*
+ * A mounted volume (dormer) whose lower side wall terminates on the roof slope
+ * instead of a closed prism: the SE face bottom runs from zBack at the rear to
+ * zFront at the front. Without this the buried wall paints over the slope.
+ */
+function drawSlopeSeatedBlock(
+  ctx: CanvasRenderingContext2D,
+  offsetX: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  zFront: number,
+  zBack: number,
+  topZ: number,
+  pal: WallPalette,
+  roofTop: string | null,
+  theme: RtsTheme,
+  lineWidth: number,
+  axis: 'x' | 'y',
+): void {
+  const x1 = x + w;
+  const y1 = y + h;
+  const p = (px: number, py: number, pz: number): P => project(offsetX, px, py, pz);
+  if (axis === 'y') {
+    // Ridge runs along x: the front face is a rectangle at the near base; the
+    // right face is a trapezoid from the rear base to the near base.
+    fillPoly(ctx, [p(x, y1, zFront), p(x1, y1, zFront), p(x1, y1, topZ), p(x, y1, topZ)], pal.light, ink(theme), lineWidth);
+    fillPoly(ctx, [p(x1, y, zBack), p(x1, y1, zFront), p(x1, y1, topZ), p(x1, y, topZ)], pal.dark, ink(theme), lineWidth);
+    const back = p(x1, y, zBack);
+    const front = p(x1, y1, zFront);
+    ctx.beginPath();
+    ctx.moveTo(back.x, back.y);
+    ctx.lineTo(front.x, front.y);
+    ctx.strokeStyle = ink(theme);
+    ctx.lineWidth = lineWidth * 1.1;
+    ctx.stroke();
+  } else {
+    // Ridge runs along y: the right face is a rectangle at the near base; the
+    // front face is a trapezoid from the left base to the near base.
+    fillPoly(ctx, [p(x1, y, zFront), p(x1, y1, zFront), p(x1, y1, topZ), p(x1, y, topZ)], pal.light, ink(theme), lineWidth);
+    fillPoly(ctx, [p(x, y1, zBack), p(x1, y1, zFront), p(x1, y1, topZ), p(x, y1, topZ)], pal.dark, ink(theme), lineWidth);
+    const back = p(x, y1, zBack);
+    const front = p(x1, y1, zFront);
+    ctx.beginPath();
+    ctx.moveTo(back.x, back.y);
+    ctx.lineTo(front.x, front.y);
+    ctx.strokeStyle = ink(theme);
+    ctx.lineWidth = lineWidth * 1.1;
+    ctx.stroke();
+  }
+  if (roofTop !== null) {
+    fillPoly(ctx, [p(x, y, topZ), p(x1, y, topZ), p(x1, y1, topZ), p(x, y1, topZ)], roofTop, ink(theme), lineWidth);
+  }
+}
+
 function drawDormers(
   ctx: CanvasRenderingContext2D,
   offsetX: number,
@@ -852,28 +880,60 @@ function drawDormers(
 ): void {
   const count = rec.building.dormers;
   if (count === 0 || rise <= 0) return;
-  if (rec.building.roof !== 'gable' && rec.building.roof !== 'mansard') return;
+  const roof = rec.building.roof;
+  if (roof !== 'gable' && roof !== 'hip' && roof !== 'mansard') return;
   const building = rec.building;
-  const dw = Math.min(PROVISIONAL_DORMER_WIDTH, building.w * 0.22);
+  const { x, y, w, h } = building;
+  const dw = Math.min(PROVISIONAL_DORMER_WIDTH, w * 0.22);
   const dh = dw * 0.9;
-  const z0 = rec.height + rise * 0.38;
+  // A hip's ridge follows its short dimension; a gable follows its declared ridge.
+  // The dormer sits on the near slope (0.72 across it) and steps along the ridge.
+  const axis: 'x' | 'y' = roof === 'hip'
+    ? (w >= h ? 'y' : 'x')
+    : roof === 'mansard' ? 'y'
+      : building.ridge === 'y' ? 'x' : 'y';
+  // Height of the visible near roof plane at a point: a gable/hip slope falls
+  // from the ridge to the eave, so a dormer must start exactly on that plane.
+  const surfaceAt = (px: number, py: number): number => {
+    if (roof === 'mansard') return rec.height + rise * PROVISIONAL_MANSARD_PLATEAU;
+    if (roof === 'hip') {
+      const alongX = w >= h;
+      const half = alongX ? h / 2 : w / 2;
+      const t = Math.max(0, Math.min(1, (alongX ? py - (y + half) : px - (x + half)) / half));
+      return rec.height + rise * (1 - t);
+    }
+    if (building.ridge === 'x') {
+      const half = h / 2;
+      const t = Math.max(0, Math.min(1, (py - (y + half)) / half));
+      return rec.height + rise * (1 - t);
+    }
+    const half = w / 2;
+    const t = Math.max(0, Math.min(1, (px - (x + half)) / half));
+    return rec.height + rise * (1 - t);
+  };
   for (let index = 0; index < count; index += 1) {
     const fraction = (index + 1) / (count + 1);
-    const cx = building.x + building.w * fraction;
-    const cy = building.y + building.h * PROVISIONAL_DORMER_SLOPE_DEPTH;
-    drawPrismBlock(
-      ctx,
-      offsetX,
-      cx - dw / 2,
-      cy - dh / 2,
-      dw,
-      dh,
-      z0,
-      z0 + PROVISIONAL_DORMER_HEIGHT,
-      rec.wall,
-      rec.roof.top,
-      theme,
-      lineWidth * 0.8,
+    let cx: number;
+    let cy: number;
+    let zFront: number;
+    let zBack: number;
+    if (axis === 'y') {
+      // Ridge along x: near slope is +y, dormers step along x.
+      cy = y + h * PROVISIONAL_DORMER_SLOPE_DEPTH;
+      cx = x + w * fraction;
+      zFront = surfaceAt(cx, cy + dh / 2);
+      zBack = surfaceAt(cx, cy - dh / 2);
+    } else {
+      // Ridge along y: near slope is +x, dormers step along y.
+      cx = x + w * PROVISIONAL_DORMER_SLOPE_DEPTH;
+      cy = y + h * fraction;
+      zFront = surfaceAt(cx + dw / 2, cy);
+      zBack = surfaceAt(cx - dw / 2, cy);
+    }
+    const topZ = Math.max(zFront, zBack) + PROVISIONAL_DORMER_HEIGHT;
+    drawSlopeSeatedBlock(
+      ctx, offsetX, cx - dw / 2, cy - dh / 2, dw, dh,
+      zFront, zBack, topZ, rec.wall, null, theme, lineWidth * 0.8, axis,
     );
     drawGableRoof(
       ctx,
@@ -882,7 +942,7 @@ function drawDormers(
       cy - dh / 2,
       dw,
       dh,
-      z0 + PROVISIONAL_DORMER_HEIGHT,
+      topZ,
       PROVISIONAL_DORMER_ROOF_RISE,
       'x',
       rec.roof.top,
@@ -906,7 +966,12 @@ function drawChimneyPots(
   if (count === 0) return;
   const building = rec.building;
   const pitched = building.roof !== 'flat' && building.roof !== 'sawtooth';
-  const baseZ = rec.height + (pitched ? rise * 0.86 : 0);
+  const gableOrHip = building.roof === 'gable' || building.roof === 'hip';
+  // Approved H1/H2 studies: a gable/hip chimney sits ON the ridge, never 14%
+  // below it (that buried prism painted over the roof). Other roof shapes keep
+  // their existing planting — the director ruled sawtooth/flat out of scope.
+  const baseZ = rec.height + (gableOrHip ? rise : pitched ? rise * 0.86 : 0);
+  const inset = Math.min(building.w, building.h) / 2;
   for (let index = 0; index < count; index += 1) {
     const fraction = count === 1 ? 0.5 : 0.2 + (index * 0.6) / (count - 1);
     let cx = building.x + building.w * fraction;
@@ -914,6 +979,15 @@ function drawChimneyPots(
     if (building.roof === 'sawtooth') {
       cx = building.x + building.w * (0.2 + index * 0.2);
       cy = building.y + building.h * 0.2;
+    } else if (building.roof === 'hip') {
+      // A hip ridge only spans the inset segment; pots off its ends hover.
+      if (building.w >= building.h) {
+        cx = building.x + inset + (building.w - 2 * inset) * fraction;
+        cy = building.y + building.h / 2;
+      } else {
+        cx = building.x + building.w / 2;
+        cy = building.y + inset + (building.h - 2 * inset) * fraction;
+      }
     } else if (pitched) {
       if (building.ridge === 'x') cy = building.y + building.h / 2;
       else cx = building.x + building.w / 2;
@@ -1104,7 +1178,7 @@ function drawBuilding(
     );
   }
 
-  if (theme.board !== true) drawDormers(ctx, offsetX, rec, rise, theme, lineWidth);
+  drawDormers(ctx, offsetX, rec, rise, theme, lineWidth);
   drawChimneyPots(ctx, offsetX, rec, rise, theme, lineWidth);
 }
 
@@ -1112,508 +1186,7 @@ function drawBuilding(
  * Landmarks
  * ------------------------------------------------------------------ */
 
-function drawSpire(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  cx: number,
-  cy: number,
-  baseZ: number,
-  half: number,
-  height: number,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const a = project(offsetX, cx - half, cy - half, baseZ);
-  const b = project(offsetX, cx + half, cy - half, baseZ);
-  const c = project(offsetX, cx + half, cy + half, baseZ);
-  const d = project(offsetX, cx - half, cy + half, baseZ);
-  const apex = project(offsetX, cx, cy, baseZ + height);
-  fillPoly(ctx, [a, b, apex], roof.edge, ink(theme), lineWidth);
-  fillPoly(ctx, [b, c, apex], roof.top, ink(theme), lineWidth);
-  fillPoly(ctx, [c, d, apex], roof.edge, ink(theme), lineWidth);
-}
-
-function drawDome(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  cx: number,
-  cy: number,
-  radius: number,
-  baseZ: number,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const base = project(offsetX, cx, cy, baseZ);
-  ctx.beginPath();
-  ctx.ellipse(base.x, base.y, radius * ISO_X, radius * ISO_Y * 1.6, 0, Math.PI, Math.PI * 2);
-  ctx.closePath();
-  ctx.fillStyle = roof.top;
-  ctx.fill();
-  ctx.strokeStyle = ink(theme);
-  ctx.lineWidth = lineWidth;
-  ctx.stroke();
-  const finial = project(offsetX, cx, cy, baseZ + radius * 0.9);
-  ctx.strokeStyle = ink(theme);
-  ctx.beginPath();
-  ctx.moveTo(finial.x, finial.y);
-  ctx.lineTo(finial.x, finial.y - 3);
-  ctx.stroke();
-}
-
-function drawClock(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  cx: number,
-  cy: number,
-  z: number,
-  radius: number,
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const face = project(offsetX, cx, cy, z);
-  ctx.beginPath();
-  ctx.arc(face.x, face.y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = theme.stationPad;
-  ctx.fill();
-  ctx.strokeStyle = ink(theme);
-  ctx.lineWidth = lineWidth;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(face.x, face.y);
-  ctx.lineTo(face.x, face.y - radius * 0.6);
-  ctx.moveTo(face.x, face.y);
-  ctx.lineTo(face.x + radius * 0.45, face.y + radius * 0.1);
-  ctx.strokeStyle = ink(theme);
-  ctx.lineWidth = lineWidth * 0.8;
-  ctx.stroke();
-}
-
-function drawBarrelRoof(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  length: number,
-  halfWidth: number,
-  z0: number,
-  arch: number,
-  steps: number,
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const left: P[] = [];
-  const right: P[] = [];
-  for (let index = 0; index <= steps; index += 1) {
-    const t = index / steps;
-    const yy = y - halfWidth + halfWidth * 2 * t;
-    const zz = z0 + Math.sin(Math.PI * t) * arch;
-    left.push(project(offsetX, x - length / 2, yy, zz));
-    right.push(project(offsetX, x + length / 2, yy, zz));
-  }
-  fillPoly(ctx, [...left, ...[...right].reverse()], theme.window, theme.steel, lineWidth);
-  ctx.save();
-  ctx.globalAlpha = 0.7;
-  ctx.strokeStyle = theme.steel;
-  ctx.lineWidth = lineWidth * 0.7;
-  for (let index = 0; index <= steps; index += 2) {
-    const a = left[index];
-    const b = right[index];
-    if (a === undefined || b === undefined) continue;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawCylinder(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  cx: number,
-  cy: number,
-  radius: number,
-  z0: number,
-  z1: number,
-  wall: WallPalette,
-  roofTop: string,
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const bottom = ellipseWorld(offsetX, cx, cy, radius, radius, z0, 20);
-  const top = ellipseWorld(offsetX, cx, cy, radius, radius, z1, 20);
-  fillPoly(ctx, bottom, wall.dark, ink(theme), lineWidth);
-  fillPoly(ctx, [...bottom, ...[...top].reverse()], wall.mid, ink(theme), lineWidth);
-  fillPoly(ctx, top, roofTop, ink(theme), lineWidth);
-  ctx.save();
-  ctx.globalAlpha = 0.55;
-  ctx.strokeStyle = ink(theme);
-  ctx.lineWidth = lineWidth * 0.7;
-  for (let index = 0; index < bottom.length; index += 4) {
-    const a = bottom[index];
-    const b = top[index];
-    if (a === undefined || b === undefined) continue;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawPortico(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  w: number,
-  z0: number,
-  z1: number,
-  columns: number,
-  wall: WallPalette,
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x,
-    y,
-    w,
-    PROVISIONAL_PORTICO_DEPTH,
-    z0,
-    z1,
-    wall,
-    wall.light,
-    theme,
-    lineWidth,
-  );
-  const face = project(offsetX, x, y + PROVISIONAL_PORTICO_DEPTH, z0);
-  const faceRight = project(offsetX, x + w, y + PROVISIONAL_PORTICO_DEPTH, z0);
-  for (let index = 0; index <= columns; index += 1) {
-    const t = index / columns;
-    const p = lerp(face, faceRight, 0.06 + t * 0.88);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x, p.y - (z1 - z0));
-    ctx.strokeStyle = ink(theme);
-    ctx.lineWidth = lineWidth * 0.8;
-    ctx.stroke();
-  }
-}
-
-function drawSquareLandmark(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const pad = ellipseWorld(offsetX, x, y, PROVISIONAL_SQUARE.padRx, PROVISIONAL_SQUARE.padRy, 0, 28);
-  fillPoly(ctx, pad, theme.stationPad, theme.blockEdge, lineWidth * PROVISIONAL_BLOCK_EDGE_SCALE);
-  const basin = ellipseWorld(offsetX, x, y, PROVISIONAL_SQUARE.basinR, PROVISIONAL_SQUARE.basinR * 0.45, 0, 24);
-  fillPoly(ctx, basin, theme.water, theme.waterEdge, lineWidth);
-  const inner = ellipseWorld(offsetX, x, y, PROVISIONAL_SQUARE.basinR * 0.55, PROVISIONAL_SQUARE.basinR * 0.25, 0, 20);
-  fillPoly(ctx, inner, theme.stationPad, theme.waterEdge, lineWidth * 0.7);
-  const plinth = PROVISIONAL_SQUARE.plinth;
-  drawPrismBlock(ctx, offsetX, x - plinth / 2, y - plinth / 2, plinth, plinth, 0, 5, stone, roof.edge, theme, lineWidth);
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - PROVISIONAL_SQUARE.obeliskHalf,
-    y - PROVISIONAL_SQUARE.obeliskHalf,
-    PROVISIONAL_SQUARE.obeliskHalf * 2,
-    PROVISIONAL_SQUARE.obeliskHalf * 2,
-    5,
-    PROVISIONAL_SQUARE.obeliskZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-  );
-  drawSpire(
-    ctx,
-    offsetX,
-    x,
-    y,
-    PROVISIONAL_SQUARE.obeliskZ,
-    PROVISIONAL_SQUARE.obeliskHalf,
-    PROVISIONAL_SQUARE.tipZ - PROVISIONAL_SQUARE.obeliskZ,
-    roof,
-    theme,
-    lineWidth,
-  );
-}
-
-function drawCathedral(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_CATHEDRAL;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.naveW / 2,
-    y - spec.naveH / 2,
-    spec.naveW,
-    spec.naveH,
-    0,
-    spec.naveZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    3,
-  );
-  drawGableRoof(
-    ctx,
-    offsetX,
-    x - spec.naveW / 2,
-    y - spec.naveH / 2,
-    spec.naveW,
-    spec.naveH,
-    spec.naveZ,
-    spec.roofRise,
-    'x',
-    roof.top,
-    roof.edge,
-    stone.mid,
-    theme,
-    lineWidth,
-  );
-  for (let index = 0; index < spec.buttresses; index += 1) {
-    const bx = x - spec.naveW / 2 + 6 + (index * (spec.naveW - 12)) / (spec.buttresses - 1);
-    const bottom = project(offsetX, bx, y + spec.naveH / 2, 0);
-    const top = project(offsetX, bx, y + spec.naveH / 2, spec.naveZ);
-    ctx.beginPath();
-    ctx.moveTo(bottom.x, bottom.y);
-    ctx.lineTo(top.x, top.y);
-    ctx.strokeStyle = ink(theme);
-    ctx.lineWidth = lineWidth * 0.8;
-    ctx.stroke();
-  }
-  const rose = project(offsetX, x, y + spec.naveH / 2, spec.naveZ * 0.62);
-  ctx.beginPath();
-  ctx.arc(rose.x, rose.y, spec.roseR, 0, Math.PI * 2);
-  ctx.fillStyle = theme.window;
-  ctx.fill();
-  ctx.strokeStyle = theme.rust;
-  ctx.lineWidth = lineWidth;
-  ctx.stroke();
-  // The tower sits at the east end of the nave, not on its centreline: a tower
-  // drawn over the nave centre covers the rose window and reads as a facade
-  // element in front of the building.
-  const towerX = x + spec.naveW / 2 - spec.towerW / 2;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    towerX - spec.towerW / 2,
-    y - spec.towerW / 2,
-    spec.towerW,
-    spec.towerW,
-    0,
-    spec.towerZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-  );
-  drawSpire(
-    ctx,
-    offsetX,
-    towerX,
-    y,
-    spec.towerZ,
-    spec.towerW / 2,
-    spec.spireZ - spec.towerZ,
-    roof,
-    theme,
-    lineWidth,
-  );
-  const crossTop = project(offsetX, towerX, y, spec.spireZ);
-  ctx.strokeStyle = ink(theme);
-  ctx.lineWidth = lineWidth;
-  ctx.beginPath();
-  ctx.moveTo(crossTop.x, crossTop.y);
-  ctx.lineTo(crossTop.x, crossTop.y - 7);
-  ctx.moveTo(crossTop.x - 3, crossTop.y - 5);
-  ctx.lineTo(crossTop.x + 3, crossTop.y - 5);
-  ctx.stroke();
-}
-
-function drawStation(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_STATION;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.baseW / 2,
-    y - spec.baseH / 2,
-    spec.baseW,
-    spec.baseH,
-    0,
-    spec.baseZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    7,
-  );
-  drawBarrelRoof(
-    ctx,
-    offsetX,
-    x,
-    y,
-    spec.baseW - 8,
-    spec.shedH / 2,
-    spec.baseZ,
-    spec.shedArch,
-    spec.shedSteps,
-    theme,
-    lineWidth,
-  );
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x + spec.baseW / 2 - spec.towerW - 3,
-    y - spec.towerW / 2,
-    spec.towerW,
-    spec.towerW,
-    0,
-    spec.towerZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-    true,
-    11,
-  );
-  drawClock(
-    ctx,
-    offsetX,
-    x + spec.baseW / 2 - spec.towerW / 2 - 3,
-    y + spec.towerW / 2,
-    spec.clockZ,
-    spec.clockR,
-    theme,
-    lineWidth,
-  );
-  drawSpire(
-    ctx,
-    offsetX,
-    x + spec.baseW / 2 - spec.towerW / 2 - 3,
-    y,
-    spec.towerZ,
-    spec.towerW / 2,
-    10,
-    roof,
-    theme,
-    lineWidth,
-  );
-}
-
-function drawMarket(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_MARKET;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.baseW / 2,
-    y - spec.baseH / 2,
-    spec.baseW,
-    spec.baseH,
-    0,
-    spec.baseZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    13,
-  );
-  drawGableRoof(
-    ctx,
-    offsetX,
-    x - spec.baseW / 2,
-    y - spec.baseH / 2,
-    spec.baseW,
-    spec.baseH,
-    spec.baseZ,
-    spec.roofRise,
-    'x',
-    roof.top,
-    roof.edge,
-    stone.mid,
-    theme,
-    lineWidth,
-  );
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.lanternW / 2,
-    y - spec.lanternW / 2,
-    spec.lanternW,
-    spec.lanternW,
-    spec.baseZ + spec.roofRise,
-    spec.lanternZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-  );
-  drawSpire(
-    ctx,
-    offsetX,
-    x,
-    y,
-    spec.lanternZ,
-    spec.lanternW / 2,
-    spec.lanternTip - spec.lanternZ,
-    roof,
-    theme,
-    lineWidth,
-  );
-  for (let index = 0; index < spec.stalls; index += 1) {
-    const sx = x - spec.baseW / 2 + 7 + index * (spec.baseW - 14) / (spec.stalls - 1);
-    const ground = project(offsetX, sx, y + spec.baseH / 2 + 3, 0);
-    ctx.fillStyle = index % 2 === 0 ? theme.rust : theme.stationPad;
-    ctx.fillRect(ground.x - spec.stallW / 2, ground.y - spec.stallH, spec.stallW, spec.stallH);
-    ctx.strokeStyle = ink(theme);
-    ctx.lineWidth = lineWidth * 0.7;
-    ctx.strokeRect(ground.x - spec.stallW / 2, ground.y - spec.stallH, spec.stallW, spec.stallH);
-  }
-}
-
-function drawSportsGround(
+function drawSportsGroundBase(
   ctx: CanvasRenderingContext2D,
   offsetX: number,
   x: number,
@@ -1622,725 +1195,51 @@ function drawSportsGround(
   lineWidth: number,
 ): void {
   const spec = PROVISIONAL_SPORTS;
-  const ground = ellipseWorld(offsetX, x, y, spec.rx, spec.ry, 0, 36);
-  fillPoly(ctx, ground, theme.park, theme.parkEdge, lineWidth * PROVISIONAL_BLOCK_EDGE_SCALE);
-  const track = ellipseWorld(offsetX, x, y, spec.pitchRx + 5, spec.pitchRy + 4, 0, 32);
-  fillPoly(ctx, track, theme.sidewalk, theme.blockEdge, lineWidth);
-  const pitch = ellipseWorld(offsetX, x, y, spec.pitchRx, spec.pitchRy, 0, 32);
-  fillPoly(ctx, pitch, theme.park, theme.parkEdge, lineWidth * 0.8);
-  const centre = project(offsetX, x, y, 0);
-  ctx.strokeStyle = theme.stationPad;
-  ctx.lineWidth = lineWidth;
-  ctx.beginPath();
-  ctx.ellipse(centre.x, centre.y, spec.pitchRx * 0.35, spec.pitchRy * 0.35, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(centre.x - spec.pitchRx * ISO_X, centre.y);
-  ctx.lineTo(centre.x + spec.pitchRx * ISO_X, centre.y);
-  ctx.stroke();
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.standW / 2,
-    y - spec.ry - 7,
-    spec.standW,
-    7,
-    0,
-    spec.standH,
-    theme.walls[4] as WallPalette,
-    theme.roofs[3]?.top ?? theme.shadow,
-    theme,
-    lineWidth,
-  );
-}
-
-function drawTownHall(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_TOWN_HALL;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.baseW / 2,
-    y - spec.baseH / 2,
-    spec.baseW,
-    spec.baseH,
-    0,
-    spec.baseZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    17,
-  );
-  drawHipRoof(
-    ctx,
-    offsetX,
-    x - spec.baseW / 2,
-    y - spec.baseH / 2,
-    spec.baseW,
-    spec.baseH,
-    spec.baseZ,
-    spec.roofRise,
-    roof.top,
-    roof.edge,
-    theme,
-    lineWidth,
-  );
-  // Tower first, portico after: the tower is behind the frontage, so drawing it
-  // last makes its base paint over the columns and pediment.
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.towerW / 2,
-    y - spec.towerW / 2,
-    spec.towerW,
-    spec.towerW,
-    spec.baseZ,
-    spec.towerZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-    true,
-    19,
-  );
-  drawClock(ctx, offsetX, x, y + spec.towerW / 2, spec.clockZ, spec.clockR, theme, lineWidth);
-  drawSpire(
-    ctx,
-    offsetX,
-    x,
-    y,
-    spec.towerZ,
-    spec.towerW / 2,
-    spec.spireZ - spec.towerZ,
-    roof,
-    theme,
-    lineWidth,
-  );
-  drawPortico(
-    ctx,
-    offsetX,
-    x - spec.porticoW / 2,
-    y + spec.baseH / 2,
-    spec.porticoW,
-    0,
-    spec.porticoZ,
-    4,
-    stone,
-    theme,
-    lineWidth,
-  );
-  const pedimentLeft = project(offsetX, x - spec.porticoW / 2, y + spec.baseH / 2 + spec.porticoD, spec.porticoZ);
-  const pedimentRight = project(offsetX, x + spec.porticoW / 2, y + spec.baseH / 2 + spec.porticoD, spec.porticoZ);
-  const pedimentTop = project(offsetX, x, y + spec.baseH / 2 + spec.porticoD, spec.porticoZ + spec.pedimentRise);
-  fillPoly(ctx, [pedimentLeft, pedimentRight, pedimentTop], roof.top, ink(theme), lineWidth);
-}
-
-function drawChurch(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_CHURCH;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.naveW / 2,
-    y - spec.naveH / 2,
-    spec.naveW,
-    spec.naveH,
-    0,
-    spec.naveZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    23,
-  );
-  drawGableRoof(
-    ctx,
-    offsetX,
-    x - spec.naveW / 2,
-    y - spec.naveH / 2,
-    spec.naveW,
-    spec.naveH,
-    spec.naveZ,
-    spec.roofRise,
-    'x',
-    roof.top,
-    roof.edge,
-    stone.mid,
-    theme,
-    lineWidth,
-  );
-  const window = project(offsetX, x - 6, y + spec.naveH / 2, spec.windowZ);
-  ctx.beginPath();
-  ctx.arc(window.x, window.y, 3.4, Math.PI, 0);
-  ctx.rect(window.x - 3.4, window.y, 6.8, 6);
-  ctx.fillStyle = theme.window;
-  ctx.fill();
-  ctx.strokeStyle = ink(theme);
-  ctx.lineWidth = lineWidth * 0.8;
-  ctx.stroke();
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.naveW / 2 - spec.towerW / 2,
-    y - spec.towerW / 2,
-    spec.towerW,
-    spec.towerW,
-    0,
-    spec.towerZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-  );
-  drawClock(
-    ctx,
-    offsetX,
-    x - spec.naveW / 2,
-    y + spec.towerW / 2,
-    spec.clockZ,
-    spec.clockR,
-    theme,
-    lineWidth,
-  );
-  drawSpire(
-    ctx,
-    offsetX,
-    x - spec.naveW / 2,
-    y,
-    spec.towerZ,
-    spec.towerW / 2,
-    spec.spireZ - spec.towerZ,
-    roof,
-    theme,
-    lineWidth,
-  );
-}
-
-function drawGardens(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_GARDENS;
-  const pad: readonly P[] = [
-    project(offsetX, x - spec.padW / 2, y - spec.padH / 2, 0),
-    project(offsetX, x + spec.padW / 2, y - spec.padH / 2, 0),
-    project(offsetX, x + spec.padW / 2, y + spec.padH / 2, 0),
-    project(offsetX, x - spec.padW / 2, y + spec.padH / 2, 0),
+  const pad = [
+    project(offsetX, x - spec.padHalfX, y - spec.padHalfY, 0),
+    project(offsetX, x + spec.padHalfX, y - spec.padHalfY, 0),
+    project(offsetX, x + spec.padHalfX, y + spec.padHalfY, 0),
+    project(offsetX, x - spec.padHalfX, y + spec.padHalfY, 0),
   ];
   fillPoly(ctx, pad, theme.park, theme.parkEdge, lineWidth * PROVISIONAL_BLOCK_EDGE_SCALE);
-  const horizontal: readonly P[] = [
-    project(offsetX, x - spec.padW / 2, y - spec.pathW / 2, 0),
-    project(offsetX, x + spec.padW / 2, y - spec.pathW / 2, 0),
-    project(offsetX, x + spec.padW / 2, y + spec.pathW / 2, 0),
-    project(offsetX, x - spec.padW / 2, y + spec.pathW / 2, 0),
-  ];
-  const vertical: readonly P[] = [
-    project(offsetX, x - spec.pathW / 2, y - spec.padH / 2, 0),
-    project(offsetX, x + spec.pathW / 2, y - spec.padH / 2, 0),
-    project(offsetX, x + spec.pathW / 2, y + spec.padH / 2, 0),
-    project(offsetX, x - spec.pathW / 2, y + spec.padH / 2, 0),
-  ];
-  fillPoly(ctx, horizontal, theme.sidewalk, theme.blockEdge, lineWidth * 0.6);
-  fillPoly(ctx, vertical, theme.sidewalk, theme.blockEdge, lineWidth * 0.6);
-  const half = spec.bandstandHalf;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - half,
-    y - half,
-    half * 2,
-    half * 2,
-    0,
-    spec.bandstandZ,
-    theme.walls[4] as WallPalette,
-    theme.roofs[2]?.top ?? theme.shadow,
-    theme,
-    lineWidth,
-  );
-  drawSpire(
-    ctx,
+
+  const track = stadiumWorld(
     offsetX,
     x,
     y,
-    spec.bandstandZ,
-    half,
-    spec.bandstandTip - spec.bandstandZ,
-    theme.roofs[2] as { readonly top: string; readonly edge: string },
-    theme,
-    lineWidth,
+    spec.pitchHalfX,
+    spec.pitchHalfY + spec.trackWidth,
+    0,
+    28,
   );
-  for (let index = 0; index < spec.trees; index += 1) {
-    const angle = (index / spec.trees) * Math.PI * 2;
-    const tx = x + Math.cos(angle) * spec.padW * 0.38;
-    const ty = y + Math.sin(angle) * spec.padH * 0.36;
-    const base = project(offsetX, tx, ty, 0);
-    const top = project(offsetX, tx, ty, 8);
-    ctx.strokeStyle = theme.treeTrunk;
-    ctx.lineWidth = lineWidth * 1.2;
-    ctx.beginPath();
-    ctx.moveTo(base.x, base.y);
-    ctx.lineTo(top.x, top.y);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(top.x, top.y, 3.4, 0, Math.PI * 2);
-    ctx.fillStyle = theme.tree;
-    ctx.fill();
-    ctx.strokeStyle = ink(theme);
-    ctx.lineWidth = lineWidth * 0.6;
-    ctx.stroke();
-  }
+  fillPoly(ctx, track, theme.sidewalk, theme.blockEdge, lineWidth);
+
+  const pitch = [
+    project(offsetX, x - spec.pitchHalfX, y - spec.pitchHalfY, 0),
+    project(offsetX, x + spec.pitchHalfX, y - spec.pitchHalfY, 0),
+    project(offsetX, x + spec.pitchHalfX, y + spec.pitchHalfY, 0),
+    project(offsetX, x - spec.pitchHalfX, y + spec.pitchHalfY, 0),
+  ];
+  fillPoly(ctx, pitch, theme.park, theme.parkEdge, lineWidth * 0.8);
+
+  ctx.strokeStyle = theme.stationPad;
+  ctx.lineWidth = lineWidth;
+  const lineStart = project(offsetX, x, y - spec.pitchHalfY, 0);
+  const lineEnd = project(offsetX, x, y + spec.pitchHalfY, 0);
+  ctx.beginPath();
+  ctx.moveTo(lineStart.x, lineStart.y);
+  ctx.lineTo(lineEnd.x, lineEnd.y);
+  ctx.stroke();
+
+  const circle = circleWorld(offsetX, x, y, spec.centreRadius, 0, 48);
+  ctx.beginPath();
+  ctx.moveTo(circle[0]!.x, circle[0]!.y);
+  for (let index = 1; index < circle.length; index += 1) ctx.lineTo(circle[index]!.x, circle[index]!.y);
+  ctx.closePath();
+  ctx.stroke();
 }
 
-function drawHospital(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_HOSPITAL;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.rearW / 2,
-    y - spec.rearH - 6,
-    spec.rearW,
-    spec.rearH,
-    0,
-    spec.rearZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    29,
-  );
-  for (const direction of [-1, 1]) {
-    drawPrismBlock(
-      ctx,
-      offsetX,
-      x + direction * (spec.centreW / 2) - (direction > 0 ? 0 : spec.wingW),
-      y - spec.wingH / 2,
-      spec.wingW,
-      spec.wingH,
-      0,
-      spec.wingZ,
-      stone,
-      roof.edge,
-      theme,
-      lineWidth,
-      true,
-      31,
-    );
-  }
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.centreW / 2,
-    y - spec.centreH / 2,
-    spec.centreW,
-    spec.centreH,
-    0,
-    spec.centreZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-    true,
-    33,
-  );
-  drawDome(ctx, offsetX, x, y, spec.domeR, spec.centreZ, roof, theme, lineWidth);
-  for (const direction of [-1, 1]) {
-    drawPrismBlock(
-      ctx,
-      offsetX,
-      x + direction * 30 - spec.chimneyW / 2,
-      y - spec.rearH - 10,
-      spec.chimneyW,
-      spec.chimneyW,
-      spec.rearZ,
-      spec.chimneyZ,
-      stone,
-      ink(theme),
-      theme,
-      lineWidth * 0.7,
-    );
-  }
-}
 
-function drawMuseum(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_MUSEUM;
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.baseW / 2,
-    y - spec.baseH / 2,
-    spec.baseW,
-    spec.baseH,
-    0,
-    spec.baseZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    37,
-  );
-  drawHipRoof(
-    ctx,
-    offsetX,
-    x - spec.baseW / 2,
-    y - spec.baseH / 2,
-    spec.baseW,
-    spec.baseH,
-    spec.baseZ,
-    spec.roofRise,
-    roof.top,
-    roof.edge,
-    theme,
-    lineWidth,
-  );
-  // Dome first, portico after: the portico is the frontmost element.
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.drumW / 2,
-    y - spec.drumW / 2,
-    spec.drumW,
-    spec.drumW,
-    spec.baseZ,
-    spec.drumZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-  );
-  drawDome(ctx, offsetX, x, y, spec.domeR, spec.drumZ, roof, theme, lineWidth);
-  drawPortico(
-    ctx,
-    offsetX,
-    x - spec.porticoW / 2,
-    y + spec.baseH / 2,
-    spec.porticoW,
-    0,
-    spec.porticoZ,
-    spec.columns,
-    stone,
-    theme,
-    lineWidth,
-  );
-  const left = project(offsetX, x - spec.porticoW / 2, y + spec.baseH / 2 + spec.porticoD, spec.porticoZ);
-  const right = project(offsetX, x + spec.porticoW / 2, y + spec.baseH / 2 + spec.porticoD, spec.porticoZ);
-  const top = project(offsetX, x, y + spec.baseH / 2 + spec.porticoD, spec.porticoZ + spec.pedimentRise);
-  fillPoly(ctx, [left, right, top], roof.top, ink(theme), lineWidth);
-}
-
-function drawUniversity(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_UNIVERSITY;
-  for (const direction of [-1, 1]) {
-    drawPrismBlock(
-      ctx,
-      offsetX,
-      x + direction * (spec.hallW / 2) - (direction > 0 ? 0 : spec.wingW),
-      y - spec.hallH / 2,
-      spec.wingW,
-      spec.hallH,
-      0,
-      spec.wingZ,
-      stone,
-      roof.edge,
-      theme,
-      lineWidth,
-      true,
-      41,
-    );
-  }
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.hallW / 2,
-    y - spec.hallH / 2,
-    spec.hallW,
-    spec.hallH,
-    0,
-    spec.hallZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    43,
-  );
-  drawGableRoof(
-    ctx,
-    offsetX,
-    x - spec.hallW / 2,
-    y - spec.hallH / 2,
-    spec.hallW,
-    spec.hallH,
-    spec.hallZ,
-    spec.roofRise,
-    'x',
-    roof.top,
-    roof.edge,
-    stone.mid,
-    theme,
-    lineWidth,
-  );
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.towerW / 2,
-    y - spec.towerW / 2,
-    spec.towerW,
-    spec.towerW,
-    spec.hallZ,
-    spec.towerZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-    true,
-    47,
-  );
-  drawClock(
-    ctx,
-    offsetX,
-    x,
-    y + spec.towerW / 2,
-    spec.clockZ,
-    spec.clockR,
-    theme,
-    lineWidth,
-  );
-  drawSpire(
-    ctx,
-    offsetX,
-    x,
-    y,
-    spec.towerZ,
-    spec.towerW / 2,
-    spec.spireZ - spec.towerZ,
-    roof,
-    theme,
-    lineWidth,
-  );
-}
-
-function drawTheatre(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_THEATRE;
-  const drumY = y - spec.frontH / 2;
-  const frontY = y + spec.frontH / 2;
-  drawCylinder(
-    ctx,
-    offsetX,
-    x,
-    drumY,
-    spec.drumR,
-    0,
-    spec.drumZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-  );
-  drawDome(ctx, offsetX, x, drumY, spec.drumR * 0.8, spec.drumZ, roof, theme, lineWidth);
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.frontW / 2,
-    y - spec.frontH / 2,
-    spec.frontW,
-    spec.frontH,
-    0,
-    spec.frontZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    53,
-  );
-  drawPortico(
-    ctx,
-    offsetX,
-    x - spec.frontW / 2,
-    frontY,
-    spec.frontW,
-    0,
-    12,
-    spec.columns,
-    stone,
-    theme,
-    lineWidth,
-  );
-  const pedimentFront = frontY + PROVISIONAL_PORTICO_DEPTH;
-  const left = project(offsetX, x - spec.frontW / 2, pedimentFront, 12);
-  const right = project(offsetX, x + spec.frontW / 2, pedimentFront, 12);
-  const top = project(offsetX, x, pedimentFront, 12 + spec.pedimentRise);
-  fillPoly(ctx, [left, right, top], roof.top, ink(theme), lineWidth);
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x - spec.flyW / 2,
-    y - spec.frontH / 2 - 10,
-    spec.flyW,
-    spec.flyH,
-    spec.drumZ,
-    spec.flyZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-  );
-}
-
-function drawGasworks(
-  ctx: CanvasRenderingContext2D,
-  offsetX: number,
-  x: number,
-  y: number,
-  stone: WallPalette,
-  roof: { readonly top: string; readonly edge: string },
-  theme: RtsTheme,
-  lineWidth: number,
-): void {
-  const spec = PROVISIONAL_GASWORKS;
-  drawCylinder(
-    ctx,
-    offsetX,
-    x - 12,
-    y - 2,
-    spec.holderR,
-    0,
-    spec.holderZ,
-    stone,
-    roof.top,
-    theme,
-    lineWidth,
-  );
-  drawDome(
-    ctx,
-    offsetX,
-    x - 12,
-    y - 2,
-    spec.holderR,
-    spec.holderZ,
-    roof,
-    theme,
-    lineWidth,
-  );
-  for (let index = 0; index < spec.holderRibs; index += 1) {
-    const angle = (index / spec.holderRibs) * Math.PI * 2;
-    const bx = x - 12 + Math.cos(angle) * spec.holderR;
-    const by = y - 2 + Math.sin(angle) * spec.holderR;
-    const bottom = project(offsetX, bx, by, 0);
-    const top = project(offsetX, bx, by, spec.holderZ);
-    ctx.beginPath();
-    ctx.moveTo(bottom.x, bottom.y);
-    ctx.lineTo(top.x, top.y);
-    ctx.strokeStyle = theme.steel;
-    ctx.lineWidth = lineWidth * 0.6;
-    ctx.stroke();
-  }
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x + 10,
-    y - spec.retortH / 2,
-    spec.retortW,
-    spec.retortH,
-    0,
-    spec.retortZ,
-    stone,
-    roof.edge,
-    theme,
-    lineWidth,
-    true,
-    59,
-  );
-  const rise = 5;
-  drawSawtoothRoof(
-    ctx,
-    offsetX,
-    x + 10,
-    y - spec.retortH / 2,
-    spec.retortW,
-    spec.retortH,
-    spec.retortZ,
-    rise,
-    roof,
-    theme,
-    lineWidth,
-  );
-  drawPrismBlock(
-    ctx,
-    offsetX,
-    x + 10 + spec.retortW - spec.chimneyW,
-    y - 6,
-    spec.chimneyW,
-    spec.chimneyW,
-    0,
-    spec.chimneyZ,
-    stone,
-    ink(theme),
-    theme,
-    lineWidth * 0.7,
-  );
-}
 
 function drawLandmark(
   ctx: CanvasRenderingContext2D,
@@ -2350,59 +1249,51 @@ function drawLandmark(
   lineWidth: number,
 ): void {
   const { x, y } = rec.landmark.at;
-  const stone = (theme.walls[1] ?? theme.walls[0]) as WallPalette;
-  const greyStone = (theme.walls[5] ?? theme.walls[1] ?? theme.walls[0]) as WallPalette;
-  const roof = (theme.roofs[0] ?? { top: '#8d775b', edge: '#5a4936' }) as {
-    readonly top: string;
-    readonly edge: string;
-  };
-  const slate = (theme.roofs[3] ?? theme.roofs[0] ?? roof) as {
-    readonly top: string;
-    readonly edge: string;
-  };
 
   switch (rec.landmark.kind) {
     case 'square':
-      drawSquareLandmark(ctx, offsetX, x, y, greyStone, slate, theme, lineWidth);
+      drawOldSquareArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'cathedral':
-      drawCathedral(ctx, offsetX, x, y, stone, slate, theme, lineWidth);
+      drawCathedralArt(ctx, offsetX, x, y, theme, lineWidth, rec.variant);
       break;
     case 'station':
-      drawStation(ctx, offsetX, x, y, stone, slate, theme, lineWidth);
+      drawStationArt(ctx, offsetX, x, y, theme, lineWidth, rec.variant);
       break;
     case 'market':
-      drawMarket(ctx, offsetX, x, y, stone, roof, theme, lineWidth);
+      drawMarketArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'sportsGround':
-      drawSportsGround(ctx, offsetX, x, y, theme, lineWidth);
+      drawSportsGroundBase(ctx, offsetX, x, y, theme, lineWidth);
+      drawSportsGroundArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'townHall':
-      drawTownHall(ctx, offsetX, x, y, stone, slate, theme, lineWidth);
+      // Approved stylebook studies A/B (decision 0034), seeded per landmark.
+      drawTownHallArt(ctx, offsetX, x, y, theme, lineWidth, rec.variant);
       break;
     case 'church':
-      drawChurch(ctx, offsetX, x, y, greyStone, slate, theme, lineWidth);
+      drawChurchArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'gardens':
-      drawGardens(ctx, offsetX, x, y, theme, lineWidth);
+      drawGardensArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'hospital':
-      drawHospital(ctx, offsetX, x, y, greyStone, slate, theme, lineWidth);
+      drawHospitalArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'museum':
-      drawMuseum(ctx, offsetX, x, y, stone, roof, theme, lineWidth);
+      drawMuseumArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'university':
-      drawUniversity(ctx, offsetX, x, y, stone, slate, theme, lineWidth);
+      drawUniversityArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'theatre':
-      drawTheatre(ctx, offsetX, x, y, stone, roof, theme, lineWidth);
+      drawTheatreArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     case 'gasworks':
-      drawGasworks(ctx, offsetX, x, y, greyStone, slate, theme, lineWidth);
+      drawGasworksArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
     default:
-      drawMarket(ctx, offsetX, x, y, stone, roof, theme, lineWidth);
+      drawMarketArt(ctx, offsetX, x, y, theme, lineWidth);
       break;
   }
 }
@@ -2488,6 +1379,68 @@ function drawFurniture(
  * Scene assembly
  * ------------------------------------------------------------------ */
 
+function drawShed(
+  ctx: CanvasRenderingContext2D,
+  offsetX: number,
+  rec: ShedRec,
+  theme: RtsTheme,
+  lineWidth: number,
+): void {
+  const shed = rec.shed;
+  const x = shed.x - shed.w / 2;
+  const y = shed.y - shed.d / 2;
+  const height = theme.board === true
+    ? Math.min(4, Math.max(2, Math.round(shed.height)))
+    : Math.max(3, Math.round(shed.height));
+  const wall = theme.walls[shed.hash % theme.walls.length] as WallPalette;
+  const roof = theme.roofs[shed.hash % theme.roofs.length];
+  const roofTop = roof?.top ?? theme.blockEdge;
+  const roofEdge = roof?.edge ?? theme.blockEdge;
+  const rise = Math.max(1.1, height * 0.55);
+  const shape = prism(offsetX, x, y, shed.w, shed.d, 0, height);
+  const sideColour: Record<0 | 1 | 2 | 3, string> = {
+    0: wall.dark,
+    1: wall.light,
+    2: wall.mid,
+    3: wall.dark,
+  };
+  for (const face of [...shape.sides].sort((left, right) => left.depth - right.depth)) {
+    fillPoly(ctx, face.points, sideColour[face.side], ink(theme), lineWidth * 0.8);
+  }
+  drawGableRoof(
+    ctx,
+    offsetX,
+    x,
+    y,
+    shed.w,
+    shed.d,
+    height,
+    rise,
+    shed.w >= shed.d ? 'x' : 'y',
+    roofTop,
+    roofEdge,
+    wall.mid,
+    theme,
+    lineWidth * 0.8,
+  );
+
+  // A dark door on the front (south) face; the kiosk/hut read as a building,
+  // not a coloured rectangle, at a glance.
+  const front = shape.sides.find((face) => face.side === 2);
+  if (front !== undefined) {
+    const [topRight, topLeft, bottomLeft, bottomRight] = front.points;
+    const point = (u: number, v: number): P =>
+      lerp(lerp(topRight, topLeft, u), lerp(bottomRight, bottomLeft, u), v);
+    fillPoly(
+      ctx,
+      [point(0.38, 0.58), point(0.62, 0.58), point(0.62, 1), point(0.38, 1)],
+      theme.shadow,
+      ink(theme),
+      lineWidth * 0.5,
+    );
+  }
+}
+
 function drawScene(
   ctx: CanvasRenderingContext2D,
   offsetX: number,
@@ -2495,6 +1448,7 @@ function drawScene(
   hatchDense: CanvasPattern | null,
   visibleBuildings: readonly BuildingRec[],
   visibleTrees: readonly TreeRec[],
+  visibleStructures: readonly ShedRec[],
   visibleLandmarks: readonly LandmarkRec[],
   visibleFurniture: readonly FurnitureRec[],
   theme: RtsTheme,
@@ -2534,12 +1488,14 @@ function drawScene(
       },
     });
   }
+  for (const rec of visibleStructures) {
+    ordered.push({ depth: rec.depth, draw: () => drawShed(ctx, offsetX, rec, theme, lineWidth) });
+  }
   for (const rec of visibleFurniture) {
     ordered.push({
       depth: rec.depth,
       draw: () => drawFurniture(ctx, offsetX, rec, theme, lineWidth),
-    });
-  }
+    });  }
   ordered.sort((left, right) => left.depth - right.depth);
   for (const item of ordered) item.draw();
 }
@@ -2554,6 +1510,7 @@ interface RouteRec {
 interface PlateScene {
   readonly buildings: readonly BuildingRec[];
   readonly trees: readonly TreeRec[];
+  readonly structures: readonly ShedRec[];
   readonly streets: readonly StreetRec[];
   readonly blocks: readonly BlockRec[];
   readonly landmarks: readonly LandmarkRec[];
@@ -2561,6 +1518,7 @@ interface PlateScene {
   readonly routes: readonly RouteRec[];
   readonly gridBuildings: ReadonlyMap<string, number[]>;
   readonly gridTrees: ReadonlyMap<string, number[]>;
+  readonly gridStructures: ReadonlyMap<string, number[]>;
   readonly gridBlocks: ReadonlyMap<string, number[]>;
   readonly gridStreets: ReadonlyMap<string, number[]>;
   readonly gridRoutes: ReadonlyMap<string, number[]>;
@@ -2727,13 +1685,24 @@ function paintPlate(
   for (const blockIndex of queryGrid(scene.gridBlocks, cameraBox)) {
     const block = scene.blocks[blockIndex];
     if (block === undefined || !intersects(block.box, cameraBox)) continue;
-    fillPoly(
-      ctx,
-      block.points,
-      block.park ? theme.park : theme.block,
-      block.park ? theme.parkEdge : board ? undefined : theme.blockEdge,
-      lineWidth * PROVISIONAL_BLOCK_EDGE_SCALE,
-    );
+    // Built blocks get a brownish-grey lot ground so no white void reads
+    // between/around houses; parks keep their green. The tone is seeded per
+    // block, so a re-render never reshuffles it.
+    const tone = block.park ? -1 : block.tone;
+    const fill = block.park ? theme.park : theme.blockEdge;
+    const alpha = block.park ? 1 : tone === 0 ? 0.45 : tone === 1 ? 0.65 : 0.55;
+    const edge = block.park ? theme.parkEdge : board ? undefined : theme.blockEdge;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    fillPoly(ctx, block.points, fill, undefined, 0);
+    ctx.restore();
+    if (edge !== undefined) {
+      path(ctx, block.points);
+      ctx.closePath();
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = lineWidth * PROVISIONAL_BLOCK_EDGE_SCALE;
+      ctx.stroke();
+    }
     if (grain !== null) {
       path(ctx, block.points);
       ctx.closePath();
@@ -2781,6 +1750,10 @@ function paintPlate(
       ctx.stroke();
     }
   } else {
+    // Layer every street's edges, then pavement, then carriageway, then lane
+    // marks. Drawing each street as curb/sidewalk/asphalt/lane in one loop
+    // lets a later street's wider border run down the middle of an earlier
+    // one at junctions, which reads as a patched/split road.
     for (const street of streetsInView) {
       // A faint curb, not an ink silhouette: a heavy outline made every street
       // read as a drawn border rather than a road through the blocks.
@@ -2791,22 +1764,36 @@ function paintPlate(
       ctx.lineWidth = street.width + 6.5;
       ctx.stroke();
       ctx.restore();
+    }
+    for (const street of streetsInView) {
       path(ctx, street.path);
       ctx.strokeStyle = theme.sidewalk;
       ctx.lineWidth = street.width + 5;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.stroke();
+    }
+    for (const street of streetsInView) {
       path(ctx, street.path);
       ctx.strokeStyle = theme.asphalt;
       ctx.lineWidth = street.width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.stroke();
+    }
+    // Centre marks only on the widest streets, and thinner/fainter than the
+    // old all-street dashes: a full centre line on every block read as a
+    // seam splitting the carriageway.
+    for (const street of streetsInView) {
+      if (street.rank !== 2) continue;
       path(ctx, street.path);
+      ctx.save();
       ctx.strokeStyle = theme.lane;
-      ctx.lineWidth = lineWidth * 0.8;
-      ctx.setLineDash([6, 11]);
+      ctx.lineWidth = lineWidth * 0.5;
+      ctx.globalAlpha = 0.55;
+      ctx.setLineDash([4, 12]);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.restore();
     }
   }
 
@@ -2825,15 +1812,20 @@ function paintPlate(
   const visibleTrees = visibleTreeIndices
     .map((index) => scene.trees[index])
     .filter((rec): rec is TreeRec => rec !== undefined && intersects(rec.box, cameraBox));
+  const visibleStructureIndices = queryGrid(scene.gridStructures, cameraBox);
+  const visibleStructures = visibleStructureIndices
+    .map((index) => scene.structures[index])
+    .filter((rec): rec is ShedRec => rec !== undefined && intersects(rec.box, cameraBox));
   const visibleLandmarks = scene.landmarks.filter((rec) => intersects(rec.box, cameraBox));
   // Furniture is deliberately absent at overview zoom: tiny props are noise when
   // the whole quarter is on screen, and the ambient-actor rule says omit.
   const visibleFurniture =
     detail && !board ? scene.furniture.filter((rec) => intersects(rec.box, cameraBox)) : [];
 
-  // Shadows are a separate pass so they never cover a nearer building. At play
-  // zoom they are hatched rather than solid: a paper plate shows its ground
-  // through a cast shadow, and the gaps between terraces stay legible.
+  // Cast shadows are a separate pass so they never cover a nearer building. At
+  // play zoom they are hatched rather than solid: a paper plate shows its ground
+  // through a cast shadow, and the gaps between terraces stay legible. Board is
+  // flat and deliberately casts none, for buildings or outbuildings.
   if (!board) {
     for (const rec of visibleBuildings) {
       const base = [
@@ -2841,6 +1833,37 @@ function paintPlate(
         project(offsetX, rec.building.x + rec.building.w, rec.building.y, 0),
         project(offsetX, rec.building.x + rec.building.w, rec.building.y + rec.building.h, 0),
         project(offsetX, rec.building.x, rec.building.y + rec.building.h, 0),
+      ];
+      const hull = convexHull([
+        ...base,
+        ...base.map((point) => ({
+          x: point.x + PROVISIONAL_SHADOW_OFFSET_X,
+          y: point.y + PROVISIONAL_SHADOW_OFFSET_Y,
+        })),
+      ]);
+      if (detail && hatchDense !== null) {
+        ctx.save();
+        ctx.globalAlpha = PROVISIONAL_SHADOW_HATCH_ALPHA;
+        ctx.fillStyle = hatchDense;
+        path(ctx, hull);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = PROVISIONAL_SHADOW_TINT_ALPHA;
+        fillPoly(ctx, hull, theme.shadow, undefined);
+        ctx.restore();
+      } else {
+        fillPoly(ctx, hull, theme.shadow, undefined);
+      }
+    }
+
+    for (const rec of visibleStructures) {
+      const base = [
+        project(offsetX, rec.shed.x - rec.shed.w / 2, rec.shed.y - rec.shed.d / 2, 0),
+        project(offsetX, rec.shed.x + rec.shed.w / 2, rec.shed.y - rec.shed.d / 2, 0),
+        project(offsetX, rec.shed.x + rec.shed.w / 2, rec.shed.y + rec.shed.d / 2, 0),
+        project(offsetX, rec.shed.x - rec.shed.w / 2, rec.shed.y + rec.shed.d / 2, 0),
       ];
       const hull = convexHull([
         ...base,
@@ -2886,6 +1909,7 @@ function paintPlate(
       hatchDense,
       visibleBuildings,
       visibleTrees,
+      visibleStructures,
       visibleLandmarks,
       visibleFurniture,
       theme,
@@ -2905,6 +1929,7 @@ function paintPlate(
       hatchDense,
       visibleBuildings,
       visibleTrees,
+      visibleStructures,
       visibleLandmarks,
       visibleFurniture,
       theme,
@@ -2921,6 +1946,7 @@ export function CanvasCity({ map, theme, viewBox, stage }: CanvasCityProps): Rea
   const scene = useMemo(() => {
     const gridBuildings = new Map<string, number[]>();
     const gridTrees = new Map<string, number[]>();
+    const gridStructures = new Map<string, number[]>();
     const gridBlocks = new Map<string, number[]>();
     const gridStreets = new Map<string, number[]>();
     const gridRoutes = new Map<string, number[]>();
@@ -2969,14 +1995,32 @@ export function CanvasCity({ map, theme, viewBox, stage }: CanvasCityProps): Rea
       return { tree, depth: tree.x + tree.y + 2, box };
     });
     trees.forEach((rec, index) => insertGrid(gridTrees, index, rec.box));
+    const structures: ShedRec[] = structuresForMap(map).map((shed) => {
+      const base = project(offsetX, shed.x - shed.w / 2, shed.y - shed.d / 2, 0);
+      const top = project(offsetX, shed.x + shed.w / 2, shed.y + shed.d / 2, shed.height + 4);
+      const box = boxOf([base, top]);
+      return { shed, depth: shed.x + shed.y, box };
+    });
+    structures.forEach((rec, index) => insertGrid(gridStructures, index, rec.box));
     const streetWidths: readonly [number, number, number] = theme.board === true ? [10, 13, 17] : [8, 11, 14];
     const streets: StreetRec[] = map.city.streets.map((street) => {
       const path = projectPath(offsetX, street.path);
-      return { path, width: street.rank === 0 ? streetWidths[0] : street.rank === 1 ? streetWidths[1] : streetWidths[2], box: boxOf(path) };
+      return {
+        path,
+        rank: street.rank,
+        width: street.rank === 0 ? streetWidths[0] : street.rank === 1 ? streetWidths[1] : streetWidths[2],
+        box: boxOf(path),
+      };
     });
     const blocks: BlockRec[] = map.city.blocks.map((block) => {
       const points = projectPath(offsetX, block.polygon);
-      return { points, park: block.kind === 'park', box: boxOf(points) };
+      return {
+        points,
+        park: block.kind === 'park',
+        id: block.id,
+        tone: hashString(`${block.id}:${map.seed}`) % 3,
+        box: boxOf(points),
+      };
     });
     blocks.forEach((rec, index) => insertGrid(gridBlocks, index, rec.box));
     streets.forEach((rec, index) => insertGrid(gridStreets, index, rec.box));
@@ -2990,7 +2034,10 @@ export function CanvasCity({ map, theme, viewBox, stage }: CanvasCityProps): Rea
         project(offsetX, x - 64, y - 34, 64),
         project(offsetX, x + 64, y + 34, 64),
       ];
-      return { landmark, depth: x + y, box: boxOf(corners) };
+      // Presentation-only variant, like house material: the map seed and the
+      // landmark id decide, so a re-render never reshuffles a building.
+      const variant = hashString(`${landmark.id}:${map.seed}`) % 2;
+      return { landmark, depth: x + y, box: boxOf(corners), variant };
     });
     const furniture: FurnitureRec[] = furnitureForMap(map).map((item) => {
       const base = project(offsetX, item.x, item.y, 0);
@@ -3000,6 +2047,7 @@ export function CanvasCity({ map, theme, viewBox, stage }: CanvasCityProps): Rea
     return {
       buildings,
       trees,
+      structures,
       streets,
       blocks,
       landmarks,
@@ -3007,6 +2055,7 @@ export function CanvasCity({ map, theme, viewBox, stage }: CanvasCityProps): Rea
       routes,
       gridBuildings,
       gridTrees,
+      gridStructures,
       gridBlocks,
       gridStreets,
       gridRoutes,
@@ -3176,8 +2225,7 @@ export function CanvasCity({ map, theme, viewBox, stage }: CanvasCityProps): Rea
       /*
        * Warm the one-tile ring once the camera has been still for a moment. A
        * drag that crosses a tile boundary then blits instead of painting. The
-       * work is chunked and skips itself if the camera moves again.
-       */
+       * work is chunked and skips itself if the camera moves again.       */
       if (prefetchTimerRef.current !== null) {
         window.clearTimeout(prefetchTimerRef.current);
         prefetchTimerRef.current = null;

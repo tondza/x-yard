@@ -4,7 +4,7 @@ Edited **in place**. This is the answer to "where are things right now?"; it is
 not a history. History lives in [`PROJECT_LOG.md`](../PROJECT_LOG.md), and unlike
 that file this one is expected to be rewritten as reality changes.
 
-Last updated: 2026-11-20.
+Last updated: 2026-12-17.
 
 ## What works today
 
@@ -23,6 +23,7 @@ Last updated: 2026-11-20.
 | `game-core`: **replay oracle** (batch-06) — canonical sorted-key `hashState` (FNV-1a digest) and pure `replay(init, events)` over the live reducer; golden vectors, 1,000-seeded-Yard equality soak, order-sensitivity and invalid-log tests; architecture guard now hashes JSON round-trips | ✅ done | 11 replay tests; 1,000-Yard soak in ~1.3 s; 15 files / 217 tests repo suite |
 | `map-generator`: seeded 24 / 60 / 96 / 576-station transit networks, class mix, facilities, close or farthest starts, street-following paths, sparse/standard/dense local route budgets, committed fixtures; large maps use a prefiltered A* / multi-source Prim path | ✅ first version | 18 generator tests; `maps/*.json` |
 | `apps/web`: **interactive demo** over a 96-station prototype, plus a dev-only **576-station 6x rehearsal** (`?map=576`) — setup screen (existing fixture or generated map, size/route density/Agents/seed, total turns, ticket budgets, Fugitive or Agent side), **Yard Board** default with tiled Canvas city (paper plate, roof-first terraces, numbered discs with mode collars, keylined routes, landmark plaques; tile cache + whole-city overview), **Vintage Etching** and **Basic** selectable (Iron/Night RTS skins), projected stable-DOM overlay/camera, paper HUD, clickable public log/Agent focus, station inspector, sequential reveal, ghost, play/map camera; Agent Practice hides the true Fugitive and reveals its start | ✅ third playable | 1440 and 390 setup/game checks; 576 play/map runs; full suite |
+| `apps/web`: **Board/Vintage lot ground and small outbuildings** (2026-12-17 feedback) | ✅ implemented, director review pending | `shed-check.ts` (38 structures / 152 trees, 0 placement overlaps), canvas pixel samples (Board 206,194,172; Vintage 132,112,87), `lots-verify`, `gameplay-576` |
 | `apps/web`: **dev map lab** — seed/regenerate, schematic map, inspector, validation, JSON export | ✅ internal tool | `?lab` in dev, screenshots + interaction run |
 | `apps/server`: boots, serves `/health` and `/board` | ✅ done | manual `curl`; no integration suite yet |
 | `apps/web`: scaffold board on Canvas 2D | 🟡 scaffold only | `?board`, `pnpm build` |
@@ -94,6 +95,85 @@ route ribbons, and landmark plaques from the real `LandmarkModel.label` (hidden
 below whole-city zoom except for the four anchors). `Vintage` keeps its etched
 plate and `Basic` remains the fallback; their own landmark label drawing was
 removed so the overlay is the only source of names.
+
+**Civic landmarks (batch-07, 2026-11-25).** Town Hall, Cathedral and Central
+Station now draw the approved architectural studies from
+[decision 0034](decisions/0034-landmark-architectural-style.md): unified gable
+walls, saddle joins for ridge towers, ground-flush corner towers, skewed windows
+and clocks, and a closed glazed train shed. Each has an A/B variant picked by a
+hash of landmark id and map seed, so the rules graph and committed fixtures are
+byte-identical. The old prism renderers are gone; Basic/Iron/Night are unchanged.
+The other landmark kinds and the human-figure tokens are a separate step.
+
+**Market Hall (batch-08, 2026-12-10).** The first remaining single-study kind
+now uses the approved Market Hall study: a unified gabled hall with arched bays
+and a gable clock, a saddle-roof lantern with belfry, and four isometric
+awnings. The prism block, the lantern that floated above the ridge and the flat
+2D stalls are gone. Board and Vintage share the geometry; only the theme tones
+differ. The other kinds and the human-figure tokens are the next step.
+
+**Stylebook round-08 dome study (2026-12-10).** A City Museum trial of a reusable
+shaded isometric hemisphere: a curved near base rim, a diagonal highlight/shadow,
+latitude rings and meridian ribs clipped to the silhouette, seated on a
+cylindrical drum. The Current panel keeps the old square drum/flat dome, so the
+before/after comparison stays honest. Stylebook study only; not ported to
+`landmarkArt.ts`/`CanvasCity`; director review pending. The remaining round/arch/3D
+helper gap is still open for the other landmark kinds. Resume state:
+[state-city-museum-dome.md](state-city-museum-dome.md).
+
+**House-template pass (2026-12-12, option 1 steps 1.1/1.2).** A dev-only
+house stylebook (`design/moodboard/stylebook/houses.html`) put four house
+templates (terrace/gable, townhouse/hip, warehouse/sawtooth, tenement/flat)
+side by side with Current panels transcribed from the live renderer. The
+director approved the gable and hip studies, rejected the sawtooth and flat
+studies, and flagged hovering hip chimneys; those were fixed on the short hip
+ridge. Step 1.2 then ported only the approved fixes into `CanvasCity.tsx`:
+far slope dark / near slope light, roof courses, crest and bargeboards, a
+`drawSlopeSeatedBlock` so dormers terminate on the roof plane, ridge-seated
+chimneys (hip pots inside the inset ridge segment), and dormers enabled on
+Board. Sawtooth, mansard, flat-roof and awning paths are untouched. Live
+Board/Vintage before-after: `house-12-before-after.png`. Step 1.3 added an
+H5 study for the dominant split-unit silhouette (`house-studies.html`); step
+1.4 expanded the sheet to all 21 silhouettes / 418 buildings — 19 study proposals and 2 flat keep-current records under the H4 ruling. Study only;
+director review pending. 2026-12-12: the step-1.4 audit caught four ridge=y dormers seated on the ridge; the sheet and the live `CanvasCity` renderer now place them on the correct slope with a planar saddle and a top at `max(base) + height`. Audit: 197 study / 209 current checks, 0 failures.
+
+**Cards 8–13 ported into the game (2026-12-12).** The director approved all
+study versions and asked for the game to use them. The six remaining kinds
+(Botanic Gardens, Royal Infirmary, City Museum, University, Grand Theatre,
+Gasworks) now draw the approved studies from `landmarkArt.ts`: the shaded
+`domeCap3D` (with a shallow `rise` for the gasholder), cylindrical drums with
+curved-surface windows, a saddle-seated museum dome, the pavilion hospital with
+a split rear ward and red-cross plaque, the university quadrangle with a saddle
+clock tower, the theatre's 3D THEATRE marquee, and the gasworks' closed sawtooth
+end wall and roof-seated flue. The old prism renderers, dead helpers and their
+`PROVISIONAL_*` specs were deleted; Board and Vintage share the geometry and
+differ only by theme tokens. Basic/Iron/Night are unchanged. Live close-ups:
+[`design/moodboard/stylebook/port-review-gallery.png`](../design/moodboard/stylebook/port-review-gallery.png).
+Director review of the live game is pending; card 14 (human-figure tokens) and
+compound footprints are separate steps.
+
+**Stylebook cards 9–13 painter-order + 3D pass (2026-12-12).** The five
+remaining single-study cards were reviewed against the drawing-order
+understanding: card 9 (Royal Infirmary) was already the depth-sorted reference
+and was kept; cards 10–13 (City Museum, University, Grand Theatre, Gasworks)
+now use the same `paint(parts)` / `depthOfBox` back-to-front machinery, with
+mounted parts keyed to their host volume. Card 9's split rear ward no longer
+draws stray verge hooks and its wings stop at the spine's front eave, removing
+the overlapping roof `fin`. The shaded `domeCap3D` helper was
+rolled out to the theatre dome and the gasworks crown (with an optional `rise`
+for a shallow dome), a cylindrical-drum window helper replaced the museum's
+flat 2D window plane, the theatre marquee became a 3D canopy with fascias and
+lamps, the University east wing was re-ordered flush in front of the hall, and
+the gasworks chimney was seated behind the retort-house roof. Study only: the
+`Current` panels and the game renderer are unchanged. Director review is
+pending; a before/after sheet and close-ups live in
+[`design/moodboard/stylebook/`](../design/moodboard/stylebook/). A director
+feedback round (2026-12-12) then closed the gasworks sawtooth SE end wall,
+replaced the theatre marquee's abstract blocks with a legible THEATRE sign
+(skewed isometric text), and seated the museum dome on a flashed saddle skirt
+and cylindrical drum instead of blending it into the hip roof; see
+`study-feedback-before-after.png`. Next: confirm the studies, then apply the
+same pass to the other building templates before porting any of them.
 
 **Board presentation pass (2026-11-12).** The board skin now has a **paper HUD**
 (header, kit, log, map toolbar, legend and role chooser), **pale-yellow station
@@ -254,13 +334,21 @@ or dense route budget, and both sides before tuning any numbers.
 1. **Agent Practice feedback** — play Falcon, then tune the hidden bot Fugitive,
    Agent information density and the Agent phase before changing numbers.
 2. **Yard Board follow-ups.** The default skin and its paper HUD/print pass are
-   in ([decision 0024](decisions/0024-yard-board-skin.md)). Next: **landmark
-   compound footprints** (not scale — scaling was rejected), a denser block plan,
-   and **river + bridges** (round-07 item 8, new generator geometry and fixture
-   regeneration), the largest remaining gap to the reference board. The
-   pre-rendered sprite/texture phase stays director-gated. See
-   [`docs/briefs/round-07-city-visuals.md`](briefs/round-07-city-visuals.md) and
-   [decision 0021](decisions/0021-building-and-landmark-variety.md).
+   in ([decision 0024](decisions/0024-yard-board-skin.md)), the three civic
+   landmarks use the approved architectural studies (batch-07), and Market Hall
+   is ported (batch-08), and Sports Ground is ported and revised after
+   director feedback (tiered grandstand, clock/press box, clear of the track,
+   larger footprint). Old Square and St Mary's Church are ported and verified
+   2026-12-10 (Board + Vintage; St Mary's tower prism fix same day); the
+   remaining single-study kinds (gardens, infirmary, museum, university,
+   theatre, gasworks) were ported 2026-12-12. Next the human-figure tokens,
+   then **landmark compound footprints** (not scale — scaling was rejected),
+   a denser block plan, and **river + bridges** (round-07 item 8, new generator geometry and
+   fixture regeneration), the largest remaining gap to the reference board.
+   The pre-rendered sprite/texture phase stays director-gated. See
+   [`docs/briefs/round-07-city-visuals.md`](briefs/round-07-city-visuals.md),
+   [`docs/briefs/batch-08-landmark-studies.md`](briefs/batch-08-landmark-studies.md)
+   and [decision 0021](decisions/0021-building-and-landmark-variety.md).
 3. **Playtest the 96 prototype** — the first feedback (sudden/simultaneous
    movement, no viewport), the second (network, ghost, “pulse”), the third
    (isometric Vintage + era rules), the round-07 visual review and the round-08

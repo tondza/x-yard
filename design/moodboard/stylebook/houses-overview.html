@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-Yard — Live house-style overview &amp; study queue</title>
+<style>
+  :root { --paper:#fdf9ec; --ink:#2a2018; --soft:#806e55; --line:#eadfc6; --accent:#a43d33; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#efe7d4; color:var(--ink); font:14px/1.45 Georgia,'Times New Roman',serif; }
+  header { padding:20px 26px 16px; border-bottom:1px solid var(--line); background:var(--paper); }
+  h1 { font-size:25px; margin:0 0 5px; }
+  .lead { margin:0; max-width:110ch; color:#5b4a36; }
+  .back { font:12px system-ui,sans-serif; color:#6b5942; }
+  .summary { padding:16px 26px 0; max-width:110ch; }
+  .summary h2 { font-size:18px; margin:0 0 6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .chips span { background:#f5ecd7; border:1px solid var(--line); padding:3px 8px; border-radius:2px; font:12px system-ui,sans-serif; }
+  .matrix { border-collapse:collapse; margin:10px 0 4px; font:11px system-ui,sans-serif; }
+  .matrix td { border:1px solid var(--line); width:38px; height:24px; text-align:center; color:#6b5942; }
+  .matrix th { border:1px solid var(--line); padding:2px 6px; font-weight:600; color:var(--soft); }
+  main { padding:18px 26px 70px; display:grid; grid-template-columns:repeat(auto-fill,minmax(370px,1fr)); gap:14px; }
+  .card { background:var(--paper); border:1px solid var(--line); padding:12px 13px 10px; box-shadow:0 1px 0 #d9ccb0; }
+  .card h2 { font-size:15px; margin:0 0 3px; }
+  .meta { font:11.5px/1.4 system-ui,sans-serif; color:#6b5942; margin:0 0 8px; }
+  .panels { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .panel { border:1px solid var(--line); background:#fffdf5; }
+  .panel h3 { font:600 10px/1.2 system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--soft); margin:0; padding:5px 7px; border-bottom:1px solid var(--line); }
+  .panel svg { display:block; width:100%; height:auto; }
+  .study { display:flex; align-items:center; justify-content:center; min-height:150px; color:#9c8a6c; }
+  .study-inner { text-align:center; font:12px system-ui,sans-serif; color:#9c8a6c; padding:12px; }
+  .swatches { display:flex; gap:4px; margin:7px 0 2px; align-items:center; }
+  .sw { width:15px; height:15px; border:1px solid var(--line); display:inline-block; }
+  .swlbl { font:10.5px system-ui,sans-serif; color:#8b7657; margin-left:5px; }
+  .vote { display:flex; gap:5px; margin-top:8px; font-family:system-ui,sans-serif; flex-wrap:wrap; }
+  .vote button { font:inherit; font-size:11px; padding:3px 8px; cursor:pointer; border:1px solid var(--line); background:#f8f1dd; color:var(--ink); }
+  .vote button.on { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .badge { display:inline-block; margin-left:7px; padding:1px 7px; border-radius:2px; background:#3f7a52; color:#fdf9ec; font:600 10px/1.4 system-ui,sans-serif; vertical-align:middle; }
+  .badge.rare { background:#a8894a; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:#fffaf0; border-top:1px solid var(--line); padding:9px 26px; display:flex; gap:10px; align-items:center; font-family:system-ui,sans-serif; font-size:12px; z-index:10; }
+  footer button { font:inherit; font-size:12px; padding:5px 10px; cursor:pointer; background:#f8f1dd; border:1px solid var(--line); }
+  #notes { flex:1; color:#5b4a36; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .evidence { padding:0 26px 70px; max-width:110ch; }
+  .evidence img { width:min(560px,100%); border:1px solid var(--line); display:block; margin:8px 0; }
+  code { background:#f5ecd7; padding:1px 4px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>X-Yard — live house-style overview &amp; study queue</h1>
+  <p class="lead">Every distinct house silhouette actually generated for the 96-station Yard Board map, derived from <code>city.ts</code> <code>buildingsForMap()</code> and the live <code>BOARD</code> palette — not hand-picked examples. Each card shows the Current drawing from the live renderer and an empty Study slot; mark the styles you want studies for and copy the queue. <a class="back" href="houses.html">← four-card studybook</a> · <a class="back" href="index.html">← landmark stylebook</a></p>
+</header>
+<section class="summary" id="summary"></section>
+<main id="cards"></main>
+<section class="evidence">
+  <h2>Live renderer evidence</h2>
+  <p class="lead">Two real Board plate crops (same block) that the Current drawings are transcribed from.</p>
+  <img src="house-live-board.png" alt="Live Board house close-up">
+  <img src="house-live-vintage.png" alt="Live Vintage house close-up">
+</section>
+<footer>
+  <span id="notes">No styles queued.</span>
+  <button id="copy">Copy queue</button>
+</footer>
+<script>
+const DATA = {"total":418,"silhouettes":[{"key":"terrace|gable|x|0|1|1","type":"terrace","roof":"gable","ridge":"x","dormers":0,"chimneyPots":1,"windows":1,"count":119,"rep":{"x":417.98474307658074,"y":86.83509134770587,"w":14.254645367107528,"h":26.519522309704453,"lift":11.953658095095307,"hash":3569652197,"wall":{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},"roof":{"top":"#b9a98d","edge":"#8e7f66"},"wallIdx":5,"roofIdx":5,"height":13,"pitch":0.56,"key":"b0-3-0-1-t0"},"rise":7.98},{"key":"townhouse|gable|x|0|1|1","type":"townhouse","roof":"gable","ridge":"x","dormers":0,"chimneyPots":1,"windows":1,"count":98,"rep":{"x":697.8217886840393,"y":87.5535762031921,"w":16.025461861644388,"h":32.333570130083416,"lift":13.87505269027315,"hash":1128320168,"wall":{"light":"#f6e8c8","mid":"#e9d5ac","dark":"#c9ae80"},"roof":{"top":"#c26a4a","edge":"#8e4a32"},"wallIdx":0,"roofIdx":0,"height":11,"pitch":0.6,"key":"b0-6-0-1-t0"},"rise":9.62},{"key":"cottage|gable|x|0|1|1","type":"cottage","roof":"gable","ridge":"x","dormers":0,"chimneyPots":1,"windows":1,"count":51,"rep":{"x":321.0569436926777,"y":203.3201228278904,"w":15.882756040689744,"h":32.85748230829264,"lift":6,"hash":536302122,"wall":{"light":"#efd9b0","mid":"#dcbf8a","dark":"#b69865"},"roof":{"top":"#c7954c","edge":"#946b33"},"wallIdx":2,"roofIdx":2,"height":6,"pitch":0.8,"key":"b2-2-0-1-t0"},"rise":12.71},{"key":"terrace|gable|y|0|1|1","type":"terrace","roof":"gable","ridge":"y","dormers":0,"chimneyPots":1,"windows":1,"count":44,"rep":{"x":227.27768340422992,"y":85.06684827027986,"w":20.732427134990605,"h":20.24250897650534,"lift":7.083955446258187,"hash":1348298135,"wall":{"light":"#f7e9cd","mid":"#e6d1a8","dark":"#c3a97c"},"roof":{"top":"#8d8477","edge":"#6a6257"},"wallIdx":7,"roofIdx":7,"height":8,"pitch":0.56,"key":"b0-1-0-1-t0"},"rise":11.34},{"key":"terrace|gable|x|1|1|2","type":"terrace","roof":"gable","ridge":"x","dormers":1,"chimneyPots":1,"windows":2,"count":21,"rep":{"x":290.6330466838554,"y":85.21588078407714,"w":17.507533603995707,"h":33.57014308944341,"lift":11.05328054050915,"hash":678255198,"wall":{"light":"#ead2ae","mid":"#d4b88b","dark":"#ac8f64"},"roof":{"top":"#a85a44","edge":"#7c3f2f"},"wallIdx":6,"roofIdx":6,"height":7,"pitch":0.56,"key":"b0-2-0-0"},"rise":9.8},{"key":"townhouse|gable|x|1|1|2","type":"townhouse","roof":"gable","ridge":"x","dormers":1,"chimneyPots":1,"windows":2,"count":17,"rep":{"x":790.2387671296481,"y":147.41914865075105,"w":22.37764338271057,"h":13.210970311611906,"lift":11.17500241357564,"hash":2889599021,"wall":{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},"roof":{"top":"#b9a98d","edge":"#8e7f66"},"wallIdx":5,"roofIdx":5,"height":13,"pitch":0.6,"key":"b1-7-0-1"},"rise":7.93},{"key":"cottage|gable|y|0|1|1","type":"cottage","roof":"gable","ridge":"y","dormers":0,"chimneyPots":1,"windows":1,"count":12,"rep":{"x":688.2338082570793,"y":371.8415430685648,"w":18.28740857209836,"h":22.18720901436533,"lift":15.92871701484546,"hash":238709161,"wall":{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},"roof":{"top":"#b85b3e","edge":"#843c28"},"wallIdx":1,"roofIdx":1,"height":14,"pitch":0.8,"key":"b5-6-0-1-t0"},"rise":14.63},{"key":"townhouse|hip|x|1|1|2","type":"townhouse","roof":"hip","ridge":"x","dormers":1,"chimneyPots":1,"windows":2,"count":11,"rep":{"x":482.82464521346105,"y":87.27103792195423,"w":9.683921941113404,"h":34.849251992685254,"lift":16.391937454231083,"hash":2896654628,"wall":{"light":"#e9dcc2","mid":"#d6c5a4","dark":"#af9c7b"},"roof":{"top":"#5f9b84","edge":"#3f7462"},"wallIdx":4,"roofIdx":4,"height":12,"pitch":0.6,"key":"b0-4-0-0"},"rise":5.81},{"key":"cottage|gable|x|1|1|2","type":"cottage","roof":"gable","ridge":"x","dormers":1,"chimneyPots":1,"windows":2,"count":11,"rep":{"x":456.44699755016376,"y":263.776304155932,"w":21.8718783427888,"h":32.11098949559603,"lift":8.052241469034925,"hash":3764326329,"wall":{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},"roof":{"top":"#b85b3e","edge":"#843c28"},"wallIdx":1,"roofIdx":1,"height":12,"pitch":0.8,"key":"b3-4-0-0"},"rise":17.5},{"key":"townhouse|gable|y|0|1|1","type":"townhouse","roof":"gable","ridge":"y","dormers":0,"chimneyPots":1,"windows":1,"count":8,"rep":{"x":1092.4432935817902,"y":86.17969862989221,"w":20.260916094933503,"h":18.469164954398106,"lift":9.588094733655453,"hash":2726765726,"wall":{"light":"#ead2ae","mid":"#d4b88b","dark":"#ac8f64"},"roof":{"top":"#a85a44","edge":"#7c3f2f"},"wallIdx":6,"roofIdx":6,"height":7,"pitch":0.6,"key":"b0-10-0-2-t0"},"rise":11.08},{"key":"tenement|flat|x|0|1|1","type":"tenement","roof":"flat","ridge":"x","dormers":0,"chimneyPots":1,"windows":1,"count":5,"rep":{"x":362.9362714288925,"y":720.8828555061409,"w":24.88499185959952,"h":28.564481699953944,"lift":14.550731264520437,"hash":2958127964,"wall":{"light":"#e9dcc2","mid":"#d6c5a4","dark":"#af9c7b"},"roof":{"top":"#5f9b84","edge":"#3f7462"},"wallIdx":4,"roofIdx":4,"height":12,"pitch":0.04,"key":"b11-3-0-0-t0"},"rise":2.4},{"key":"mansion|hip|y|0|3|3","type":"mansion","roof":"hip","ridge":"y","dormers":0,"chimneyPots":3,"windows":3,"count":4,"rep":{"x":157.4203856516686,"y":202.4887012148992,"w":19.88786772883526,"h":32.33751727600512,"lift":14.017663458595052,"hash":2472303500,"wall":{"light":"#e9dcc2","mid":"#d6c5a4","dark":"#af9c7b"},"roof":{"top":"#5f9b84","edge":"#3f7462"},"wallIdx":4,"roofIdx":4,"height":11,"pitch":0.5,"key":"b2-0-0-2"},"rise":9.94},{"key":"townhouse|hip|x|1|0|2","type":"townhouse","roof":"hip","ridge":"x","dormers":1,"chimneyPots":0,"windows":2,"count":3,"rep":{"x":498.50856715457445,"y":86.95437385970011,"w":10.494114924526592,"h":35.48258011719352,"lift":16.391937454231083,"hash":2913432203,"wall":{"light":"#f8edcf","mid":"#ead7ae","dark":"#cbb384"},"roof":{"top":"#7f8c94","edge":"#5b666e"},"wallIdx":3,"roofIdx":3,"height":10,"pitch":0.6,"key":"b0-4-0-1"},"rise":6.3},{"key":"townhouse|gable|x|1|0|2","type":"townhouse","roof":"gable","ridge":"x","dormers":1,"chimneyPots":0,"windows":2,"count":3,"rep":{"x":766.9776856087011,"y":263.31532291343007,"w":15.815142238914696,"h":34.07413643042626,"lift":7.182075942866504,"hash":1193023427,"wall":{"light":"#f8edcf","mid":"#ead7ae","dark":"#cbb384"},"roof":{"top":"#7f8c94","edge":"#5b666e"},"wallIdx":3,"roofIdx":3,"height":8,"pitch":0.6,"key":"b3-7-0-1"},"rise":9.49},{"key":"terrace|gable|x|1|0|2","type":"terrace","roof":"gable","ridge":"x","dormers":1,"chimneyPots":0,"windows":2,"count":2,"rep":{"x":862.0254430713882,"y":259.95954138827153,"w":20.31580300228052,"h":30.837124396430756,"lift":6,"hash":2288269310,"wall":{"light":"#ead2ae","mid":"#d4b88b","dark":"#ac8f64"},"roof":{"top":"#a85a44","edge":"#7c3f2f"},"wallIdx":6,"roofIdx":6,"height":6,"pitch":0.56,"key":"b3-8-0-1"},"rise":11.38},{"key":"townhouse|gable|y|1|2|2","type":"townhouse","roof":"gable","ridge":"y","dormers":1,"chimneyPots":2,"windows":2,"count":2,"rep":{"x":618.4035041817774,"y":314.19313186471567,"w":10.532042763427345,"h":23.066434635709093,"lift":13.659729495125937,"hash":230416613,"wall":{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},"roof":{"top":"#b9a98d","edge":"#8e7f66"},"wallIdx":5,"roofIdx":5,"height":13,"pitch":0.6,"key":"b4-5-0-2"},"rise":6.32},{"key":"cottage|gable|y|1|1|2","type":"cottage","roof":"gable","ridge":"y","dormers":1,"chimneyPots":1,"windows":2,"count":2,"rep":{"x":1084.1693356847277,"y":383.68160320463085,"w":11.55414777812398,"h":31.132900867095408,"lift":15.167862430913374,"hash":591829410,"wall":{"light":"#efd9b0","mid":"#dcbf8a","dark":"#b69865"},"roof":{"top":"#c7954c","edge":"#946b33"},"wallIdx":2,"roofIdx":2,"height":8,"pitch":0.8,"key":"b5-10-0-2"},"rise":9.24},{"key":"tenement|flat|y|0|2|4","type":"tenement","roof":"flat","ridge":"y","dormers":0,"chimneyPots":2,"windows":4,"count":2,"rep":{"x":246.3078023992366,"y":551.3614270613314,"w":5.942172463892998,"h":31.647473671143985,"lift":14.377409840468317,"hash":1457430069,"wall":{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},"roof":{"top":"#b9a98d","edge":"#8e7f66"},"wallIdx":5,"roofIdx":5,"height":13,"pitch":0.04,"key":"b8-1-0-2"},"rise":2.4},{"key":"terrace|gable|x|1|2|2","type":"terrace","roof":"gable","ridge":"x","dormers":1,"chimneyPots":2,"windows":2,"count":1,"rep":{"x":157.12629538570164,"y":157.5560043307021,"w":20.476048260769165,"h":14.779697773347715,"lift":13.42164632038553,"hash":3763650817,"wall":{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},"roof":{"top":"#b85b3e","edge":"#843c28"},"wallIdx":1,"roofIdx":1,"height":13,"pitch":0.56,"key":"b1-0-0-2"},"rise":8.28},{"key":"cottage|gable|x|1|0|2","type":"cottage","roof":"gable","ridge":"x","dormers":1,"chimneyPots":0,"windows":2,"count":1,"rep":{"x":957.4900107802424,"y":606.082618433495,"w":22.64398165119731,"h":29.299602337754642,"lift":10.089975618757308,"hash":3174177979,"wall":{"light":"#f8edcf","mid":"#ead7ae","dark":"#cbb384"},"roof":{"top":"#7f8c94","edge":"#5b666e"},"wallIdx":3,"roofIdx":3,"height":9,"pitch":0.8,"key":"b9-9-0-1"},"rise":18.12},{"key":"townhouse|gable|x|1|2|2","type":"townhouse","roof":"gable","ridge":"x","dormers":1,"chimneyPots":2,"windows":2,"count":1,"rep":{"x":909.257902676533,"y":670.0268378472242,"w":23.889382762371564,"h":12.26250888925897,"lift":7.960528667522717,"hash":3804229985,"wall":{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},"roof":{"top":"#b85b3e","edge":"#843c28"},"wallIdx":1,"roofIdx":1,"height":12,"pitch":0.6,"key":"b10-8-0-2"},"rise":7.36}],"walls":[{"light":"#f6e8c8","mid":"#e9d5ac","dark":"#c9ae80"},{"light":"#f2dfba","mid":"#e2c997","dark":"#bfa16f"},{"light":"#efd9b0","mid":"#dcbf8a","dark":"#b69865"},{"light":"#f8edcf","mid":"#ead7ae","dark":"#cbb384"},{"light":"#e9dcc2","mid":"#d6c5a4","dark":"#af9c7b"},{"light":"#f4e4c4","mid":"#e3cda2","dark":"#c0a576"},{"light":"#ead2ae","mid":"#d4b88b","dark":"#ac8f64"},{"light":"#f7e9cd","mid":"#e6d1a8","dark":"#c3a97c"}],"roofs":[{"top":"#c26a4a","edge":"#8e4a32"},{"top":"#b85b3e","edge":"#843c28"},{"top":"#c7954c","edge":"#946b33"},{"top":"#7f8c94","edge":"#5b666e"},{"top":"#5f9b84","edge":"#3f7462"},{"top":"#b9a98d","edge":"#8e7f66"},{"top":"#a85a44","edge":"#7c3f2f"},{"top":"#8d8477","edge":"#6a6257"}],"paletteCounts":[{"key":"6:6","count":50},{"key":"7:7","count":56},{"key":"1:1","count":52},{"key":"0:0","count":59},{"key":"5:5","count":56},{"key":"4:4","count":48},{"key":"3:3","count":47},{"key":"2:2","count":50}],"roofStyles":{"clay":{"roof":"#c26a4a","edge":"#984b32","ridge":"#a5553a"},"terracotta":{"roof":"#b85b3e","edge":"#8c432b","ridge":"#9c4a33"},"ochre":{"roof":"#c7954c","edge":"#a07234","ridge":"#b3833f"},"slate":{"roof":"#7f8c94","edge":"#5e6a72","ridge":"#6d7880"},"copper":{"roof":"#5c9a84","edge":"#3f7462","ridge":"#4d8470"},"gravel":{"roof":"#b7a98f","edge":"#95876d","ridge":"#a6977e"},"glass":{"roof":"#9cc4d4","edge":"#749cac","ridge":"#86adc0"}}};
+
+/* ---- palette / projection (BOARD theme, same as CanvasCity) ---- */
+const INK='#806e55', DARK='#2a2018', WIN='#5d4b39', WINLIT='#f1dfae', SUN='#fff6d8', RUST='#8a4b34', STEEL='#5e4d3a';
+const WIN_LIT_CHANCE=0.05;
+const FACADE={u0:0.14,uSpan:0.72,v0:0.2,vSpan:0.6,uFill:0.58,vFill:0.5,maxCols:4};
+const PROV={dormerW:2.8,dormerH:2.6,dormerRise:1.3,dormerSlopeDepth:0.72,chimneyW:1.8,chimneyH:2.8,potW:1.1,potH:1.3,parapetInset:1.8,sawtoothWidth:13,mansardInset:0.18,mansardPlateau:0.7,roofMinRise:2.4,roofMaxRise:20};
+let S=2.4, OX=130, OY=116;
+function iso(x,y,z=0){ return [OX+(x-y)*0.9*S, OY+(x+y)*0.5*S-z*S]; }
+function ps(pts){ return pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '); }
+function poly(wpts,fill,stroke=INK,sw=0.75){
+  if(fill==='none'&&stroke==='') return '';
+  return `<polygon points="${ps(wpts.map(p=>iso(p[0],p[1],p[2]||0)))}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+}
+function seg(a,b,stroke=INK,sw=0.8){
+  const A=iso(a[0],a[1],a[2]||0),B=iso(b[0],b[1],b[2]||0);
+  return `<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`;
+}
+function lerpP(a,b,t){ return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(a[2]||0)+((b[2]||0)-(a[2]||0))*t]; }
+function depthOf(points){ return points.reduce((acc,p)=>acc+iso(p[0],p[1],p[2]||0)[1],0)/points.length; }
+
+/* ---- live primitives, transcribed from CanvasCity.tsx (post-1.2) ---- */
+function prismSides(x,y,w,h,z0,z1){
+  const t0=[x,y,z1],t1=[x+w,y,z1],t2=[x+w,y+h,z1],t3=[x,y+h,z1];
+  const b0=[x,y,z0],b1=[x+w,y,z0],b2=[x+w,y+h,z0],b3=[x,y+h,z0];
+  return [
+    {side:0,points:[t0,t1,b1,b0]},
+    {side:1,points:[t1,t2,b2,b1]},
+    {side:2,points:[t2,t3,b3,b2]},
+    {side:3,points:[t3,t0,b0,b3]},
+  ].map(f=>({...f,depth:depthOf(f.points)})).sort((a,b)=>a.depth-b.depth);
+}
+function facadeWindows(face,hash,columns){
+  const [a,b,c,d]=face;
+  const cols=Math.min(FACADE.maxCols,Math.max(1,columns));
+  const rows=2; let s='';
+  for(let row=0;row<rows;row++){
+    for(let col=0;col<cols;col++){
+      const u=FACADE.u0+(col+0.2)*(FACADE.uSpan/cols);
+      const v=FACADE.v0+row*(FACADE.vSpan/rows);
+      const uw=(FACADE.uSpan/cols)*FACADE.uFill;
+      const vh=(FACADE.vSpan/rows)*FACADE.vFill;
+      const p0=lerpP(lerpP(a,b,u),lerpP(d,c,u),v);
+      const p1=lerpP(lerpP(a,b,u+uw),lerpP(d,c,u+uw),v);
+      const p2=lerpP(lerpP(a,b,u+uw),lerpP(d,c,u+uw),v+vh);
+      const p3=lerpP(lerpP(a,b,u),lerpP(d,c,u),v+vh);
+      const lit=(hash+row*11+col*17)%100 < WIN_LIT_CHANCE*100;
+      s+=poly([p0,p1,p2,p3],lit?WINLIT:WIN,INK,0.2);
+    }
+  }
+  return s;
+}
+function walls(x,y,w,h,z,wall,hash,windows){
+  let s='';
+  for(const f of prismSides(x,y,w,h,0,z)){
+    const col=f.side===1?wall.light:f.side===2?wall.mid:wall.dark;
+    s+=poly(f.points,col,INK,0.75);
+    if(f.side===1||f.side===2) s+=facadeWindows(f.points,hash,windows);
+  }
+  return s;
+}
+function gableRoof(x,y,w,h,z,rise,axis,roof,wall){
+  const t0=[x,y,z],t1=[x+w,y,z],t2=[x+w,y+h,z],t3=[x,y+h,z];
+  let s='',a,b;
+  if(axis==='x'){
+    a=[x,y+h/2,z+rise];b=[x+w,y+h/2,z+rise];
+    s+=poly([t0,t1,b,a],roof.edge,INK,0.7);
+    s+=poly([a,b,t2,t3],roof.top,INK,0.8);
+    for(const t of [0.32,0.62]){
+      const cy=y+h/2+(h/2)*t,cz=z+rise*(1-t);
+      s+=seg([x,cy,cz],[x+w,cy,cz],roof.edge,0.4);
+    }
+    s+=poly([t1,t2,b],wall.mid,INK,0.75);
+    s+=seg([x+w,y,z],[x+w,y+h/2,z+rise],INK,0.9);
+    s+=seg([x+w,y+h/2,z+rise],[x+w,y+h,z],INK,0.9);
+    s+=seg(a,b,SUN,0.7);
+  } else {
+    a=[x+w/2,y,z+rise];b=[x+w/2,y+h,z+rise];
+    s+=poly([t0,a,b,t3],roof.edge,INK,0.7);
+    s+=poly([a,t1,t2,b],roof.top,INK,0.8);
+    for(const t of [0.32,0.62]){
+      const cx=x+w/2+(w/2)*t,cz=z+rise*(1-t);
+      s+=seg([cx,y,cz],[cx,y+h,cz],roof.edge,0.4);
+    }
+    s+=poly([t3,t2,b],wall.mid,INK,0.75);
+    s+=seg([x,y+h,z],[x+w/2,y+h,z+rise],INK,0.9);
+    s+=seg([x+w/2,y+h,z+rise],[x+w,y+h,z],INK,0.9);
+    s+=seg(a,b,SUN,0.7);
+  }
+  return s;
+}
+function hipRoof(x,y,w,h,z,rise,roof){
+  const t0=[x,y,z],t1=[x+w,y,z],t2=[x+w,y+h,z],t3=[x,y+h,z];
+  const inset=Math.min(w,h)/2; let s='',a,b;
+  if(w>=h){
+    a=[x+inset,y+h/2,z+rise];b=[x+w-inset,y+h/2,z+rise];
+    s+=poly([t0,t1,b,a],roof.edge,INK,0.7);
+    s+=poly([t0,a,t3],roof.edge,INK,0.7);
+    s+=poly([t1,t2,b],roof.top,INK,0.8);
+    s+=poly([a,b,t2,t3],roof.top,INK,0.85);
+    for(const t of [0.35,0.68]) s+=seg(lerpP(a,t3,t),lerpP(b,t2,t),roof.edge,0.4);
+  } else {
+    a=[x+w/2,y+inset,z+rise];b=[x+w/2,y+h-inset,z+rise];
+    s+=poly([t0,a,b,t3],roof.edge,INK,0.7);
+    s+=poly([t0,t1,a],roof.edge,INK,0.7);
+    s+=poly([a,t2,b],roof.top,INK,0.8);
+    s+=poly([a,t1,t2,b],roof.top,INK,0.85);
+  }
+  s+=seg(a,b,SUN,0.6);
+  return s;
+}
+function flatRoof(x,y,w,h,z,roof){
+  const inset=Math.min(PROV.parapetInset,Math.min(w,h)*0.25);
+  const i0=[x+inset,y+inset,z],i1=[x+w-inset,y+inset,z],i2=[x+w-inset,y+h-inset,z],i3=[x+inset,y+h-inset,z];
+  return poly([[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]],roof.edge,INK,0.75)+poly([i0,i1,i2,i3],roof.top,INK,0.6);
+}
+function sawtoothRoof(x,y,w,h,z,rise,roof){
+  const teeth=Math.max(3,Math.round(w/PROV.sawtoothWidth)),step=w/teeth; let s='';
+  for(let i=0;i<teeth;i++){
+    const xa=x+i*step,xb=xa+step;
+    s+=poly([[xa,y,z],[xa,y+h,z],[xb,y+h,z+rise],[xb,y,z+rise]],roof.top,INK,0.7);
+    s+=poly([[xb,y,z],[xb,y+h,z],[xb,y+h,z+rise],[xb,y,z+rise]],WIN,INK,0.6);
+  }
+  return s;
+}
+function mansardRoof(x,y,w,h,z,rise,roof){
+  const inset=Math.min(w,h)*PROV.mansardInset,plateau=z+rise*PROV.mansardPlateau;
+  const i0=[x+inset,y+inset,plateau],i1=[x+w-inset,y+inset,plateau],i2=[x+w-inset,y+h-inset,plateau],i3=[x+inset,y+h-inset,plateau];
+  let s=poly([[x,y,z],[x+w,y,z],i1,i0],roof.top,INK,0.7);
+  s+=poly([[x,y,z],i0,i3,[x,y+h,z]],roof.top,INK,0.7);
+  s+=poly([[x+w,y,z],[x+w,y+h,z],i2,i1],roof.edge,INK,0.7);
+  s+=poly([i3,i2,[x+w,y+h,z],[x,y+h,z]],roof.edge,INK,0.7);
+  s+=poly([i0,i1,i2,i3],roof.top,INK,0.7);
+  return s;
+}
+function slopeSeatedBlock(x,y,w,h,zFront,zBack,topZ,wall){
+  const x1=x+w,y1=y+h;
+  let s=poly([[x,y1,zFront],[x1,y1,zFront],[x1,y1,topZ],[x,y1,topZ]],wall.light,INK,0.6);
+  s+=poly([[x1,y,zBack],[x1,y1,zFront],[x1,y1,topZ],[x1,y,topZ]],wall.dark,INK,0.6);
+  s+=seg([x1,y,zBack],[x1,y1,zFront],INK,0.85);
+  return s;
+}
+function dormers(s,wall,roof){
+  const b=s.rep,rise=s.rise,count=s.dormers;
+  if(count===0||rise<=0) return '';
+  if(s.roof!=='gable'&&s.roof!=='hip'&&s.roof!=='mansard') return '';
+  const x=-b.w/2,y=-b.h/2,w=b.w,h=b.h;
+  const dw=Math.min(PROV.dormerW,w*0.22),dh=dw*0.9;
+  const surfaceAt=(px,py)=>{
+    if(s.roof==='mansard') return b.height+rise*PROV.mansardPlateau;
+    if(s.ridge==='x'||s.roof==='hip'){
+      const half=h/2,t=Math.max(0,Math.min(1,(py-(y+half))/half));
+      return b.height+rise*(1-t);
+    }
+    const half=w/2,t=Math.max(0,Math.min(1,(px-(x+half))/half));
+    return b.height+rise*(1-t);
+  };
+  let out='';
+  for(let i=0;i<count;i++){
+    const cx=x+w*(i+1)/(count+1),cy=y+h*PROV.dormerSlopeDepth;
+    const zFront=surfaceAt(cx,cy+dh/2),zBack=surfaceAt(cx,cy-dh/2),topZ=zFront+PROV.dormerH;
+    out+=slopeSeatedBlock(cx-dw/2,cy-dh/2,dw,dh,zFront,zBack,topZ,wall);
+    out+=gableRoof(cx-dw/2,cy-dh/2,dw,dh,topZ,PROV.dormerRise,'x',roof,wall);
+  }
+  return out;
+}
+function chimneyPots(s,wall,roof){
+  const b=s.rep,rise=s.rise,count=s.chimneyPots;
+  if(count===0) return '';
+  const x=-b.w/2,y=-b.h/2,w=b.w,h=b.h;
+  const pitched=s.roof!=='flat'&&s.roof!=='sawtooth';
+  const gableOrHip=s.roof==='gable'||s.roof==='hip';
+  const baseZ=b.height+(gableOrHip?rise:pitched?rise*0.86:0);
+  const inset=Math.min(w,h)/2;
+  let out='';
+  for(let i=0;i<count;i++){
+    const fraction=count===1?0.5:0.2+(i*0.6)/(count-1);
+    let cx=x+w*fraction,cy=y+h*fraction;
+    if(s.roof==='sawtooth'){cx=x+w*(0.2+i*0.2);cy=y+h*0.2;}
+    else if(s.roof==='hip'){
+      if(w>=h){cx=x+inset+(w-2*inset)*fraction;cy=y+h/2;}
+      else {cx=x+w/2;cy=y+inset+(h-2*inset)*fraction;}
+    } else if(pitched){ if(s.ridge==='x') cy=y+h/2; else cx=x+w/2; }
+    const cw=PROV.chimneyW;
+    out+=poly([[cx-cw/2,cy+cw/2,baseZ],[cx+cw/2,cy+cw/2,baseZ],[cx+cw/2,cy+cw/2,baseZ+PROV.chimneyH],[cx-cw/2,cy+cw/2,baseZ+PROV.chimneyH]],wall.light,INK,0.55);
+    out+=poly([[cx+cw/2,cy-cw/2,baseZ],[cx+cw/2,cy+cw/2,baseZ],[cx+cw/2,cy+cw/2,baseZ+PROV.chimneyH],[cx+cw/2,cy-cw/2,baseZ+PROV.chimneyH]],wall.dark,INK,0.55);
+    out+=poly([[cx-cw/2,cy-cw/2,baseZ+PROV.chimneyH],[cx+cw/2,cy-cw/2,baseZ+PROV.chimneyH],[cx+cw/2,cy+cw/2,baseZ+PROV.chimneyH],[cx-cw/2,cy+cw/2,baseZ+PROV.chimneyH]],roof.edge,INK,0.55);
+    const pw=PROV.potW;
+    out+=poly([[cx-pw/2,cy+pw/2,baseZ+PROV.chimneyH],[cx+pw/2,cy+pw/2,baseZ+PROV.chimneyH],[cx+pw/2,cy+pw/2,baseZ+PROV.chimneyH+PROV.potH],[cx-pw/2,cy+pw/2,baseZ+PROV.chimneyH+PROV.potH]],wall.light,INK,0.45);
+    out+=poly([[cx+pw/2,cy-pw/2,baseZ+PROV.chimneyH],[cx+pw/2,cy+pw/2,baseZ+PROV.chimneyH],[cx+pw/2,cy+pw/2,baseZ+PROV.chimneyH+PROV.potH],[cx+pw/2,cy-pw/2,baseZ+PROV.chimneyH+PROV.potH]],wall.dark,INK,0.45);
+    out+=poly([[cx-pw/2,cy-pw/2,baseZ+PROV.chimneyH+PROV.potH],[cx+pw/2,cy-pw/2,baseZ+PROV.chimneyH+PROV.potH],[cx+pw/2,cy+pw/2,baseZ+PROV.chimneyH+PROV.potH],[cx-pw/2,cy+pw/2,baseZ+PROV.chimneyH+PROV.potH]],INK,INK,0.45);
+  }
+  return out;
+}
+function drawCurrent(s){
+  const b=s.rep;
+  const w=b.w,h=b.h,z=b.height,rise=s.rise;
+  const x=-w/2,y=-h/2;
+  // Fit the footprint and the height into the panel.
+  S=Math.min(2.7, 118/((w+h)*0.9), 128/(0.5*(w+h)+z+rise+8));
+  OX=130; OY=Math.min(140, 92+0.25*(z+rise)*S);
+  let out=`<rect width="260" height="175" fill="#fdf9ec"/>`;
+  out+=poly([[-w/2-9,-h/2-7,0],[w/2+9,-h/2-7,0],[w/2+9,h/2+7,0],[-w/2-9,h/2+7,0]],'#f5ebd2','#d8c8a5',0.9);
+  out+=walls(x,y,w,h,z,b.wall,b.hash,s.windows);
+  if(s.roof==='gable') out+=gableRoof(x,y,w,h,z,rise,s.ridge,b.roof,b.wall);
+  else if(s.roof==='hip') out+=hipRoof(x,y,w,h,z,rise,b.roof);
+  else if(s.roof==='flat') out+=flatRoof(x,y,w,h,z,b.roof);
+  else if(s.roof==='sawtooth') out+=sawtoothRoof(x,y,w,h,z,rise,b.roof);
+  else if(s.roof==='mansard') out+=mansardRoof(x,y,w,h,z,rise,b.roof);
+  out+=dormers(s,b.wall,b.roof);
+  out+=chimneyPots(s,b.wall,b.roof);
+  return out;
+}
+
+/* ---- page ---- */
+const verdicts={};
+function title(s){
+  return `${s.type} · ${s.roof} · ridge ${s.ridge}`;
+}
+function swatches(s){
+  const wall=s.rep.wall, roof=s.rep.roof;
+  return `<div class="swatches"><span class="sw" style="background:${wall.light}"></span><span class="sw" style="background:${wall.mid}"></span><span class="sw" style="background:${wall.dark}"></span><span class="swlbl">wall #${s.rep.wallIdx}</span><span class="sw" style="background:${roof.top}"></span><span class="sw" style="background:${roof.edge}"></span><span class="swlbl">roof #${s.rep.roofIdx}</span></div>`;
+}
+function render(){
+  const host=document.getElementById('cards');
+  host.innerHTML=DATA.silhouettes.map((s,i)=>{
+    const v=verdicts[i]||'';
+    return `<section class="card">
+      <h2>${title(s)}<span class="badge ${s.count<=2?'rare':''}">${s.count}×</span></h2>
+      <p class="meta">dormers ${s.dormers} · chimney pots ${s.chimneyPots} · windows ${s.windows} · height ${s.rep.height} · rise ${s.rise} · wall #${s.rep.wallIdx} / roof #${s.rep.roofIdx}</p>
+      <div class="panels">
+        <div class="panel"><h3>Current (Live)</h3><svg viewBox="0 0 260 175">${drawCurrent(s)}</svg></div>
+        <div class="panel"><h3>Study (empty)</h3><div class="study"><div class="study-inner">No study yet.<br>Pick this style to develop one.</div></div></div>
+      </div>
+      ${swatches(s)}
+      <div class="vote">
+        <button data-i="${i}" data-v="Study this" class="${v==='Study this'?'on':''}">Study this</button>
+        <button data-i="${i}" data-v="Keep current" class="${v==='Keep current'?'on':''}">Keep current</button>
+        <button data-i="${i}" data-v="Skip" class="${v==='Skip'?'on':''}">Skip</button>
+      </div>
+    </section>`;
+  }).join('');
+  host.querySelectorAll('.vote button').forEach(btn=>btn.addEventListener('click',()=>{
+    const i=btn.dataset.i,v=btn.dataset.v;
+    verdicts[i]=verdicts[i]===v?null:v;
+    render();
+  }));
+  updateNotes();
+}
+function updateNotes(){
+  const lines=DATA.silhouettes.map((s,i)=>verdicts[i]?`${title(s)}: ${verdicts[i]}`:null).filter(Boolean);
+  document.getElementById('notes').textContent=lines.length?`${lines.length} queued — ${lines.join('  ·  ')}`:'No styles queued.';
+}
+document.getElementById('copy').addEventListener('click',()=>{
+  navigator.clipboard.writeText(document.getElementById('notes').textContent);
+});
+function summary(){
+  const countBy=(k)=>{const m={};for(const s of DATA.silhouettes)m[s[k]]=(m[s[k]]||0)+s.count;return m;};
+  const chips=(o)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span>${k}: ${v}</span>`).join('');
+  const matrix=DATA.walls.map((w,wi)=>`<tr><th>W${wi}</th>${DATA.roofs.map((r,ri)=>{
+    const hit=DATA.paletteCounts.find(p=>p.key===`${wi}:${ri}`);
+    return `<td style="background:${hit?`linear-gradient(135deg,${w.light} 50%,${r.top} 50%)`:'#fdf9ec'}" title="W${wi} R${ri}: ${hit?hit.count:0}">${hit?hit.count:''}</td>`;
+  }).join('')}</tr>`).join('');
+  const absent=['warehouse','shop','sawtooth','mansard'];
+  document.getElementById('summary').innerHTML=`
+    <h2>Live inventory — 96-station Yard Board map</h2>
+    <p class="lead"><b>${DATA.total} buildings, ${DATA.silhouettes.length} distinct silhouettes.</b> Grouped by house type, roof shape, ridge axis, dormers, chimney pots and window count. Palettes come from <code>theme.walls[hash % 8]</code> and <code>theme.roofs[hash % 8]</code>, i.e. the same seeded hash as the live plate.</p>
+    <div class="chips"><b style="font:12px system-ui">Type:</b>${chips(countBy('type'))}</div>
+    <div class="chips"><b style="font:12px system-ui">Roof shape:</b>${chips(countBy('roof'))}</div>
+    <div class="chips"><b style="font:12px system-ui">Ridge:</b>${chips(countBy('ridge'))}</div>
+    <p class="lead"><b>Not present in this map:</b> <code>${absent.join('</code>, <code>')}</code>. The <code>city.ts</code> catalogue defines them, but this seed generated none — so the four-card studybook's H3 warehouse/sawtooth and H4 shop cards were not representative of the live board. Styles absent here can still appear on other seeds/maps.</p>
+    <h2>Wall × roof palette matrix (seeded)</h2>
+    <table class="matrix"><tr><th></th>${DATA.roofs.map((r,i)=>`<th>R${i}</th>`).join('')}</tr>${matrix}</table>
+    <p class="lead">Cell = number of buildings with that wall/roof palette pair; diagonal swatch shows the two colours.</p>`;
+}
+summary();
+render();
+</script>
+</body>
+</html>
