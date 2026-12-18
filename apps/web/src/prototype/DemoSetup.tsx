@@ -103,6 +103,14 @@ export function DemoSetup({
               Pick a board, tune the chase, then take the Fugitive's route or the Agents'
               badge. Skins stay available on both sides.
             </p>
+            <a
+              className="demo-stylebook-link"
+              href="/stylebook/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Stylebook <span aria-hidden="true">↗</span>
+            </a>
           </div>
           <label className="proto-skin" title="City skin — saved in this browser, not part of the rules">
             <span>SKIN</span>

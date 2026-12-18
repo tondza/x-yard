@@ -869,6 +869,55 @@ function PrototypeMapContent({
           station discs. */}
       <StreetLabelLayer labels={streetLabels} scale={scaleBucket} theme={theme} />
 
+      {/* Landmark plaques. They sit below the station discs, transport collars
+          and player tokens so a name can cover a street path but never the
+          space number or a player control; the map data already carries the
+          names. */}
+      <g className="landmark-labels" aria-hidden="true" pointerEvents="none">
+        {map.city.landmarks.map((landmark) => {
+          if (!pointInView(landmark.at, view)) return null;
+          // At whole-city zoom only the four anchor landmarks are labelled; ten
+          // plaques at that scale collide and turn the plate into a legend.
+          if (scale < 0.9 && !ANCHOR_LANDMARKS.has(landmark.kind)) return null;
+          const lift = LANDMARK_LIFT[landmark.kind] ?? 26;
+          const baseY = landmark.at.y - lift;
+          if (view !== null && (baseY - LANDMARK_LABEL_HEIGHT / scale < view.minY || baseY > view.maxY)) return null;
+          const label = landmark.label.toUpperCase();
+          const width = (label.length * 7.2 + 18) / scale;
+          const height = LANDMARK_LABEL_HEIGHT / scale;
+          // Keep the plaque on screen when a landmark sits near the edge.
+          const minX = view === null ? landmark.at.x : view.minX + width / 2;
+          const maxX = view === null ? landmark.at.x : view.maxX - width / 2;
+          const labelX = maxX < minX ? landmark.at.x : Math.min(Math.max(landmark.at.x, minX), maxX);
+          return (
+            <g key={`landmark-label-${landmark.id}`}>
+              <rect
+                x={labelX - width / 2}
+                y={baseY - height}
+                width={width}
+                height={height}
+                rx={2 / scale}
+                fill={theme.stationPad}
+                stroke={theme.label}
+                strokeWidth={1.6 / scale}
+              />
+              <text
+                x={labelX}
+                y={baseY - height + 13 / scale}
+                textAnchor="middle"
+                fontSize={LANDMARK_LABEL_FONT / scale}
+                fontWeight={700}
+                fontFamily="Georgia, 'Iowan Old Style', 'Palatino Linotype', serif"
+                letterSpacing={1.2 / scale}
+                fill={theme.label}
+              >
+                {label}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+
       {/* Stations: one numbered disc, with a fixed-slot colour arc for bus,
           metro and special. Taxi is universal, so a plain disc is the norm. */}
       <StationLayer
@@ -1046,53 +1095,8 @@ function PrototypeMapContent({
           </g>
         );
       })()}
-      {/* Landmark plaques. Printed on top: they are how a player navigates the
-          quarter, and the map data already carries the names. */}
-      <g className="landmark-labels" aria-hidden="true" pointerEvents="none">
-        {map.city.landmarks.map((landmark) => {
-          if (!pointInView(landmark.at, view)) return null;
-          // At whole-city zoom only the four anchor landmarks are labelled; ten
-          // plaques at that scale collide and turn the plate into a legend.
-          if (scale < 0.9 && !ANCHOR_LANDMARKS.has(landmark.kind)) return null;
-          const lift = LANDMARK_LIFT[landmark.kind] ?? 26;
-          const baseY = landmark.at.y - lift;
-          if (view !== null && (baseY - LANDMARK_LABEL_HEIGHT / scale < view.minY || baseY > view.maxY)) return null;
-          const label = landmark.label.toUpperCase();
-          const width = (label.length * 7.2 + 18) / scale;
-          const height = LANDMARK_LABEL_HEIGHT / scale;
-          // Keep the plaque on screen when a landmark sits near the edge.
-          const minX = view === null ? landmark.at.x : view.minX + width / 2;
-          const maxX = view === null ? landmark.at.x : view.maxX - width / 2;
-          const labelX = maxX < minX ? landmark.at.x : Math.min(Math.max(landmark.at.x, minX), maxX);
-          return (
-            <g key={`landmark-label-${landmark.id}`}>
-              <rect
-                x={labelX - width / 2}
-                y={baseY - height}
-                width={width}
-                height={height}
-                rx={2 / scale}
-                fill={theme.stationPad}
-                stroke={theme.label}
-                strokeWidth={1.6 / scale}
-              />
-              <text
-                x={labelX}
-                y={baseY - height + 13 / scale}
-                textAnchor="middle"
-                fontSize={LANDMARK_LABEL_FONT / scale}
-                fontWeight={700}
-                fontFamily="Georgia, 'Iowan Old Style', 'Palatino Linotype', serif"
-                letterSpacing={1.2 / scale}
-                fill={theme.label}
-              >
-                {label}
-              </text>
-            </g>
-          );
-        })}
-      </g>
-      {/* Job markers: the Fugitive sees pickups and the selected drop; Agents
+
+            {/* Job markers: the Fugitive sees pickups and the selected drop; Agents
           see only a pickup once it has been made public. */}
       <g className="job-markers" aria-hidden="true" pointerEvents="none">
         {jobMarkers.map((marker) => {

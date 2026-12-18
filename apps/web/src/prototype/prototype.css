@@ -2256,6 +2256,32 @@ body {
   line-height: 1.5;
 }
 
+.demo-stylebook-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 10px;
+  padding: 4px 9px;
+  border: 1px solid #b7a480;
+  border-radius: 999px;
+  color: #5f4b2e;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.demo-stylebook-link:hover {
+  background: #fffaf0;
+  border-color: #7a6a4d;
+}
+
+.demo-stylebook-link:focus-visible {
+  outline: 2px solid #7a6a4d;
+  outline-offset: 2px;
+}
+
 .demo-header .proto-skin {
   flex: none;
   margin-top: 8px;
